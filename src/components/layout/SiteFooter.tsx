@@ -14,6 +14,9 @@ const columnHeading =
 const listLink =
   "text-[17px] text-cream underline-offset-[3px] transition-colors duration-200 hover:text-signal-teal hover:underline";
 
+const chip =
+  "inline-block border border-outline-dark px-[15px] py-[10px] font-meta text-[17px] tracking-[0.08em] whitespace-nowrap uppercase transition-colors duration-200";
+
 export function SiteFooter({ preview = false }: { preview?: boolean }) {
   const Tag = preview ? "div" : "footer";
 
@@ -28,16 +31,23 @@ export function SiteFooter({ preview = false }: { preview?: boolean }) {
           <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
             {socialLinks.map((link) => (
               <li key={link.label}>
-                <a
-                  className="inline-block border border-outline-dark px-[15px] py-[10px] font-meta text-[17px] tracking-[0.08em] whitespace-nowrap text-cream uppercase transition-colors duration-200 hover:border-signal-teal"
-                  href={link.href}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {link.label}
-                  <span aria-hidden="true"> ↗</span>
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
+                {link.href ? (
+                  <a
+                    className={cn(chip, "text-cream hover:border-signal-teal")}
+                    href={link.href}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {link.label}
+                    <span aria-hidden="true"> ↗</span>
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <span className={cn(chip, "text-smoke")}>
+                    {link.label}
+                    <span className="sr-only"> — link not yet available</span>
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -61,9 +71,16 @@ export function SiteFooter({ preview = false }: { preview?: boolean }) {
           <ul className="flex list-none flex-col gap-[11px] p-0">
             {footerDetailNav.map((item) => (
               <li key={item.label}>
-                <Link className={listLink} href={item.href}>
-                  {item.label}
-                </Link>
+                {item.href ? (
+                  <Link className={listLink} href={item.href}>
+                    {item.label}
+                  </Link>
+                ) : (
+                  <span className="text-[17px] text-smoke">
+                    {item.label}
+                    <span className="sr-only"> — page not yet published</span>
+                  </span>
+                )}
               </li>
             ))}
           </ul>

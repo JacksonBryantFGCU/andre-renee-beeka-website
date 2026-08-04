@@ -76,18 +76,18 @@ export interface NavItem {
   href: string;
 }
 
-export interface SocialLink {
+/**
+ * A destination that may not exist yet. `href: null` means the target has not
+ * been supplied — the UI renders an inert label rather than a dead `#` link.
+ */
+export interface PlaceholderNavItem {
   label: string;
-  href: string;
-  /** Placeholder destinations are marked so they can be audited before launch. */
-  placeholder: boolean;
+  href: string | null;
 }
 
-export interface StreamingLink {
-  label: string;
-  href: string;
-  placeholder: boolean;
-}
+export type SocialLink = PlaceholderNavItem;
+
+export type StreamingLink = PlaceholderNavItem;
 
 export interface SiteSettings {
   name: string;
@@ -131,14 +131,20 @@ export interface AlbumFormat extends Verifiable {
 }
 
 export interface Track {
+  id: string;
   number: string;
   title: string;
-  /** Display duration, e.g. "4:12". */
+  /** Display duration of the full track, e.g. "4:12". */
   duration: string;
-  /** Whether a 90-second preview exists for this track. */
+  /** Whether this track is intended to carry a 90-second preview. */
   hasPreview: boolean;
-  /** Preview length in seconds. Present only when `hasPreview` is true. */
-  previewSeconds?: number;
+  /**
+   * Audio file for the preview, e.g. "/audio/previews/the-long-room.mp3".
+   *
+   * `null` means the preview is planned but the file has not been supplied yet.
+   * The player disables the track rather than pretending to play it.
+   */
+  previewUrl: string | null;
 }
 
 export interface AlbumCredits extends Verifiable {

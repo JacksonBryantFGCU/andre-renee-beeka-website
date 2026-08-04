@@ -1,4 +1,10 @@
-import type { NavItem, SiteSettings, SocialLink, StreamingLink } from "./types";
+import type {
+  NavItem,
+  PlaceholderNavItem,
+  SiteSettings,
+  SocialLink,
+  StreamingLink,
+} from "./types";
 
 export const siteSettings: SiteSettings = {
   name: "Andre & Renee Beeka",
@@ -33,21 +39,25 @@ export const footerNav: NavItem[] = [
   { label: "Support & contact", href: "/contact" },
 ];
 
-/** Footer "Details" list. Destinations are placeholders. */
-export const footerDetailNav: NavItem[] = [
-  { label: "Privacy", href: "#" },
-  { label: "Terms", href: "#" },
-  { label: "Shipping & returns", href: "#" },
+/**
+ * Footer "Details" list. These pages do not exist yet, so `href` is null and the
+ * footer renders them as inert labels rather than dead `#` links.
+ */
+export const footerDetailNav: PlaceholderNavItem[] = [
+  { label: "Privacy", href: null },
+  { label: "Terms", href: null },
+  { label: "Shipping & returns", href: null },
 ];
 
+/** Destinations are unknown, so these render inert until real URLs arrive. */
 export const socialLinks: SocialLink[] = [
-  { label: "Instagram", href: "#", placeholder: true },
-  { label: "Spotify", href: "#", placeholder: true },
-  { label: "Bandcamp", href: "#", placeholder: true },
+  { label: "Instagram", href: null },
+  { label: "Spotify", href: null },
+  { label: "Bandcamp", href: null },
 ];
 
 export const streamingLinks: StreamingLink[] = [
-  { label: "Spotify", href: "#", placeholder: true },
-  { label: "Apple Music", href: "#", placeholder: true },
-  { label: "Bandcamp", href: "#", placeholder: true },
+  { label: "Spotify", href: null },
+  { label: "Apple Music", href: null },
+  { label: "Bandcamp", href: null },
 ];

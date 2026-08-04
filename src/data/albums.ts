@@ -12,10 +12,14 @@ const CREDITS_PENDING: AlbumCredits = {
   verificationNote: "Full credits must be supplied by the artists.",
 };
 
-/** Purchase is deliberately non-functional in this build. No checkout exists. */
+/**
+ * Purchase is deliberately non-functional in this build. No checkout exists and
+ * no payment provider is connected. When Stripe Payment Links (or retailer URLs)
+ * are supplied, set `kind: "external"` and add `href` — the UI enables itself.
+ */
 const PURCHASE_PLACEHOLDER = {
   kind: "placeholder" as const,
-  note: "Prototype only — purchasing is not enabled and no payment is taken.",
+  note: "Online purchasing will be available at launch.",
 };
 
 function format(
@@ -42,18 +46,23 @@ function cover(title: string): MediaAsset {
   };
 }
 
+/**
+ * No preview audio has been supplied yet, so every `previewUrl` is null. Drop a
+ * file into `public/audio/previews/` and set the path here to enable playback —
+ * no component changes are required.
+ */
 const longRoomTracks: Track[] = [
-  { number: "01", title: "The Long Room", duration: "4:12", hasPreview: true, previewSeconds: 92 },
-  { number: "02", title: "Ash & Almond", duration: "3:48", hasPreview: true, previewSeconds: 88 },
-  { number: "03", title: "Carry the Light Downstairs", duration: "5:02", hasPreview: false },
-  { number: "04", title: "Nine Winters", duration: "3:31", hasPreview: true, previewSeconds: 90 },
-  { number: "05", title: "A Borrowed Hall", duration: "4:44", hasPreview: false },
-  { number: "06", title: "Radiator Song", duration: "2:58", hasPreview: false },
-  { number: "07", title: "What the House Knows", duration: "4:20", hasPreview: false },
-  { number: "08", title: "Salt Air", duration: "3:39", hasPreview: false },
-  { number: "09", title: "Second Shift", duration: "4:06", hasPreview: false },
-  { number: "10", title: "Evening Practice", duration: "3:12", hasPreview: false },
-  { number: "11", title: "Stay Until the Lights Go Down", duration: "5:28", hasPreview: false },
+  { id: "t01", number: "01", title: "The Long Room", duration: "4:12", hasPreview: true, previewUrl: null },
+  { id: "t02", number: "02", title: "Ash & Almond", duration: "3:48", hasPreview: true, previewUrl: null },
+  { id: "t03", number: "03", title: "Carry the Light Downstairs", duration: "5:02", hasPreview: false, previewUrl: null },
+  { id: "t04", number: "04", title: "Nine Winters", duration: "3:31", hasPreview: true, previewUrl: null },
+  { id: "t05", number: "05", title: "A Borrowed Hall", duration: "4:44", hasPreview: false, previewUrl: null },
+  { id: "t06", number: "06", title: "Radiator Song", duration: "2:58", hasPreview: false, previewUrl: null },
+  { id: "t07", number: "07", title: "What the House Knows", duration: "4:20", hasPreview: false, previewUrl: null },
+  { id: "t08", number: "08", title: "Salt Air", duration: "3:39", hasPreview: false, previewUrl: null },
+  { id: "t09", number: "09", title: "Second Shift", duration: "4:06", hasPreview: false, previewUrl: null },
+  { id: "t10", number: "10", title: "Evening Practice", duration: "3:12", hasPreview: false, previewUrl: null },
+  { id: "t11", number: "11", title: "Stay Until the Lights Go Down", duration: "5:28", hasPreview: false, previewUrl: null },
 ];
 
 export const albums: Album[] = [
