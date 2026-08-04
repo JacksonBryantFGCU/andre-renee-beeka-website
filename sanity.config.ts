@@ -9,6 +9,10 @@ import {apiVersion, dataset, projectId} from './src/sanity/env'
 import {schema} from './src/sanity/schemaTypes'
 import {structure} from './src/sanity/structure'
 
+// Document types with a fixed singleton document ID (see src/sanity/structure.ts).
+const SINGLETON_TYPES = new Set(['siteSettings'])
+const SINGLETON_ACTIONS = new Set(['publish', 'discardChanges', 'restore'])
+
 export default defineConfig({
   basePath: '/studio',
   projectId,
@@ -21,4 +25,15 @@ export default defineConfig({
     // https://www.sanity.io/docs/the-vision-plugin
     visionTool({defaultApiVersion: apiVersion}),
   ],
+  document: {
+    // Singletons can't be duplicated or deleted, and don't appear in the
+    // global "create new document" menu — Studio structure is the only way
+    // to reach them.
+    actions: (input, context) =>
+      SINGLETON_TYPES.has(context.schemaType)
+        ? input.filter(({action}) => action && SINGLETON_ACTIONS.has(action))
+        : input,
+    newDocumentOptions: (input) =>
+      input.filter((item) => !SINGLETON_TYPES.has(item.templateId)),
+  },
 })
