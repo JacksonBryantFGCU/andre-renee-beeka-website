@@ -4,9 +4,9 @@ import { AudioPreviews } from "@/components/home/AudioPreviews";
 import { ContactSheet } from "@/components/home/ContactSheet";
 import { FeaturedRelease } from "@/components/home/FeaturedRelease";
 import { Hero } from "@/components/home/Hero";
-import { MailingList } from "@/components/home/MailingList";
 import { Partnership } from "@/components/home/Partnership";
 import { PressPreview } from "@/components/home/PressPreview";
+import { StayConnected } from "@/components/home/StayConnected";
 import { siteSettings } from "@/data/site";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default function HomePage() {
       <AcrossTheYearsPreview />
       <ContactSheet />
       <PressPreview />
-      <MailingList />
+      <StayConnected />
     </>
   );
 }

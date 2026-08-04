@@ -119,11 +119,14 @@ export const pressPreviewContent = {
   cta: { label: "Read everything", href: "/press" },
 };
 
-export const mailingListContent = {
-  eyebrow: "Mailing list",
-  title: "New records, session notes, and dates — before anywhere else.",
-  label: "Email address",
-  placeholder: "you@example.com",
-  submitLabel: "Subscribe",
-  privacyNote: "Unsubscribe any time. We never share your address.",
+/**
+ * Closing call to action. Deliberately form-free: no address is collected, so
+ * the site needs no mailing-list provider, consent flow, or privacy handling.
+ */
+export const stayConnectedContent = {
+  eyebrow: "Stay connected",
+  title: "Keep close to the music.",
+  body: "Explore the catalog, follow Andre and Renee, or get in touch about performances, press, licensing, and collaborations.",
+  primaryCta: { label: "Explore the Albums", href: "/albums" },
+  secondaryCta: { label: "Get in Touch", href: "/contact" },
 };

@@ -16,6 +16,7 @@ export function AlbumArt({
   priority = false,
   overlay,
   className,
+  imageClassName,
 }: {
   cover: MediaAsset;
   /** Note printed beneath the artwork, e.g. the ratio reminder. */
@@ -23,11 +24,18 @@ export function AlbumArt({
   priority?: boolean;
   overlay?: ReactNode;
   className?: string;
+  /** Applied to the artwork frame itself, e.g. a hover transform. */
+  imageClassName?: string;
 }) {
   return (
     <figure className={cn("m-0", className)}>
-      <div className="relative">
-        <PlaceholderMedia media={cover} priority={priority} ratio="4/5" />
+      <div className="relative overflow-hidden">
+        <PlaceholderMedia
+          className={imageClassName}
+          media={cover}
+          priority={priority}
+          ratio="4/5"
+        />
         {overlay}
       </div>
       {caption ? (

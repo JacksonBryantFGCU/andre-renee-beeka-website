@@ -206,3 +206,46 @@ export function priceLabel(album: Album): string {
   if (album.availability === "soldOut") return `Digital only — $${lowest}`;
   return `From $${lowest}`;
 }
+
+/** Catalogue page introduction. Shipping terms are not confirmed policy. */
+export const catalogIntro = {
+  eyebrow: "Catalog",
+  title: "Music",
+  body: "Six releases, sold directly by the artists. Physical editions ship worldwide; digital editions arrive immediately.",
+  verification: "unverified" as const,
+  verificationNote:
+    "Shipping, delivery, and availability terms are placeholder copy and are not confirmed business policy.",
+};
+
+/** Note printed under the artwork on an album page. */
+export const albumCoverNote =
+  "Cover at the supplied 8 × 10 (4:5) ratio · separate square crop used for streaming and social";
+
+export const albumSlugs = albums.map((album) => album.slug);
+
+/** Up to four other releases, in catalogue order. */
+export function relatedAlbums(slug: string) {
+  return albums.filter((album) => album.slug !== slug).slice(0, 4);
+}
+
+/** Total runtime in whole minutes, derived from the track durations. */
+export function totalRuntimeMinutes(album: Album): number {
+  const seconds = album.tracks.reduce((sum, track) => {
+    const [minutes, secs] = track.duration.split(":").map(Number);
+    if (Number.isNaN(minutes) || Number.isNaN(secs)) return sum;
+    return sum + minutes * 60 + secs;
+  }, 0);
+  return Math.round(seconds / 60);
+}
+
+/** Quantity only applies to physical goods. */
+export function isPhysicalFormat(id: AlbumFormat["id"]) {
+  return id !== "digital";
+}
+
+/** Short label for the availability state, used where a badge is not enough. */
+export function availabilityLabel(album: Album): string {
+  if (album.availability === "soldOut") return "Sold out";
+  if (album.availability === "comingSoon") return "Coming soon";
+  return "Available";
+}
