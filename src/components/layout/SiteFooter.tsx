@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { cn } from "@/lib/cn";
+import {
+  footerDetailNav,
+  footerNav,
+  siteSettings,
+  socialLinks,
+} from "@/data/site";
+import { Container } from "./Container";
+
+const columnHeading =
+  "m-0 mb-[14px] font-meta text-[17px] tracking-[0.14em] text-signal-teal uppercase";
+
+const listLink =
+  "text-[17px] text-cream underline-offset-[3px] transition-colors duration-200 hover:text-signal-teal hover:underline";
+
+export function SiteFooter({ preview = false }: { preview?: boolean }) {
+  const Tag = preview ? "div" : "footer";
+
+  return (
+    <Tag className={cn("bg-amp-black text-cream", preview && "border border-hairline")}>
+      <Container className="grid grid-cols-1 gap-[44px] pt-[64px] pb-[36px] md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
+        <div>
+          <p className="m-0 font-display text-[30px]">{siteSettings.name}</p>
+          <p className="mt-[12px] max-w-[38ch] text-[17px] leading-[1.7] text-smoke">
+            {siteSettings.description}
+          </p>
+          <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
+            {socialLinks.map((link) => (
+              <li key={link.label}>
+                <a
+                  className="inline-block border border-outline-dark px-[15px] py-[10px] font-meta text-[17px] tracking-[0.08em] whitespace-nowrap text-cream uppercase transition-colors duration-200 hover:border-signal-teal"
+                  href={link.href}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {link.label}
+                  <span aria-hidden="true"> ↗</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <nav aria-label={preview ? "Footer navigation example" : "Footer"}>
+          <h2 className={columnHeading}>Explore</h2>
+          <ul className="flex list-none flex-col gap-[11px] p-0">
+            {footerNav.map((item) => (
+              <li key={item.href}>
+                <Link className={listLink} href={item.href}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div>
+          <h2 className={columnHeading}>Details</h2>
+          <ul className="flex list-none flex-col gap-[11px] p-0">
+            {footerDetailNav.map((item) => (
+              <li key={item.label}>
+                <Link className={listLink} href={item.href}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Container>
+
+      <Container className="pb-[40px]">
+        <p className="m-0 border-t border-hairline pt-[20px] text-[16px] leading-[1.7] text-smoke">
+          {siteSettings.legalNotice} {siteSettings.copyright}
+        </p>
+      </Container>
+    </Tag>
+  );
+}

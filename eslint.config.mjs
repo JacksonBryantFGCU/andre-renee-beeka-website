@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Exported design prototype: a read-only visual reference, not project code.
+    "design-reference/**",
   ]),
 ]);
 
