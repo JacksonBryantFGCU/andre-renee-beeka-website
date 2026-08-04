@@ -119,7 +119,7 @@ export const albums: Album[] = [
     linerNotes: [],
     availability: "soldOut",
     formats: [format("digital", "Digital", 12)],
-    formatSummary: "CD · Digital",
+    formatSummary: "Digital",
     tracks: [],
     credits: CREDITS_PENDING,
     cover: cover("Winter Kitchen"),
