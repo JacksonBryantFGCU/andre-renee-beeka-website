@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "sanity:schema:extract": "sanity schemas extract",
+    "sanity:typegen": "sanity schemas extract && sanity typegen generate",
+    "sanity:seed": "sanity exec scripts/seed.ts --with-user-token"
   },
   "dependencies": {
     "@sanity/image-url": "^2.1.1",
