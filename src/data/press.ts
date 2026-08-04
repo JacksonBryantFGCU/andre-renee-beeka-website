@@ -10,7 +10,7 @@ export const pressItems: PressItem[] = [
   {
     id: "session",
     slug: "nine-days-one-room-no-click-track",
-    category: "Session notes",
+    category: "Story",
     date: "Jun 2026",
     title: "Nine days, one room, no click track",
     excerpt: "Why the band cut the record live and what that cost in takes.",
@@ -30,7 +30,6 @@ export const pressItems: PressItem[] = [
       "A conversation about working bands, session calls, and learning arrangements on stage.",
     source: "Field & Hollow",
     external: true,
-    href: "#",
     image: image("The long apprenticeship"),
     verification: "unverified",
     verificationNote: PENDING,
@@ -45,7 +44,6 @@ export const pressItems: PressItem[] = [
       "A four-star review of The Long Room, praising the restraint of the arrangements.",
     source: "The Quiet Review",
     external: true,
-    href: "#",
     image: image("A rhythm section with nothing to prove"),
     verification: "unverified",
     verificationNote: PENDING,
@@ -53,7 +51,7 @@ export const pressItems: PressItem[] = [
   {
     id: "stage",
     slug: "why-the-song-goes-on-stage-before-the-studio",
-    category: "Session notes",
+    category: "Story",
     date: "Mar 2026",
     title: "Why the song goes on stage before the studio",
     excerpt: "Every song is played for an audience before anyone presses record.",
@@ -85,7 +83,6 @@ export const pressItems: PressItem[] = [
     excerpt: "The Long Room appears at number four in an end-of-year list.",
     source: "Northline Magazine",
     external: true,
-    href: "#",
     image: image("Ten records that carried the year"),
     verification: "unverified",
     verificationNote: PENDING,
@@ -93,3 +90,23 @@ export const pressItems: PressItem[] = [
 ];
 
 export const featuredPressItems = pressItems.slice(0, 3);
+
+/** The six entries the approved Story page shows beneath the biography. */
+export const aboutPressItems = pressItems.slice(0, 6);
+
+/** /press page header, matching the v3 page-header treatment. */
+export const pressIntro = {
+  eyebrow: "Press & stories",
+  title: "Written here, and covered elsewhere.",
+  body: "Session notes and news from Andre and Renee, alongside interviews, reviews, and listings published by other people.",
+  /** Sits beside the grid heading in the approved design. */
+  note: "Written here, plus coverage elsewhere · external ↗",
+};
+
+/**
+ * Shown in place of a link on entries with no destination yet.
+ *
+ * External articles have no live URL in the prototype, and no `/press/[slug]`
+ * route exists, so those cards stay inert rather than pointing at `#`.
+ */
+export const pressUnavailableLabel = "Full article not yet available";

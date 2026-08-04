@@ -20,6 +20,8 @@ interface MetaProps {
   size?: keyof typeof sizes;
   tracking?: keyof typeof trackings;
   className?: string;
+  /** Set when the text is referenced by `aria-describedby`, as in form errors. */
+  id?: string;
   children: ReactNode;
 }
 
@@ -32,10 +34,12 @@ export function Meta({
   size = "sm",
   tracking = "base",
   className,
+  id,
   children,
 }: MetaProps) {
   return (
     <Tag
+      id={id}
       className={cn(
         "font-meta uppercase",
         sizes[size],

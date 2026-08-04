@@ -78,6 +78,7 @@ export const roadCaseImages: GalleryImage[] = [
       treatment: "archive",
       ratio: "1/1",
       caption: "Lyric sheet",
+      credit: "Credit placeholder",
     },
   },
   {
@@ -89,6 +90,7 @@ export const roadCaseImages: GalleryImage[] = [
       treatment: "archive",
       ratio: "1/1",
       caption: "Tape logs",
+      credit: "Credit placeholder",
     },
   },
   {
@@ -100,6 +102,7 @@ export const roadCaseImages: GalleryImage[] = [
       treatment: "archive",
       ratio: "1/1",
       caption: "Road case",
+      credit: "Credit placeholder",
     },
   },
   {
@@ -111,9 +114,27 @@ export const roadCaseImages: GalleryImage[] = [
       treatment: "archive",
       ratio: "1/1",
       caption: "Show bill",
+      credit: "Credit placeholder",
     },
   },
 ];
+
+/** /gallery page header, from the approved v3 gallery page. */
+export const galleryIntro = {
+  eyebrow: "Contact sheets",
+  title: "Gallery",
+  body: "Stages, sessions, archival material, and the hours in between. Every photograph carries a caption and a photographer credit.",
+  /** Label for the category selector. */
+  navLabel: "Collections",
+  /** Hint shown beneath the lightbox. */
+  lightboxHint: "Arrow keys move between photographs · Esc closes",
+};
+
+export const galleryMeta = {
+  title: "Gallery | Andre & Renee Beeka",
+  description:
+    "Performance, studio, archival, and portrait photography. Every frame on this page is a captioned placeholder pending real photography.",
+};
 
 export const galleryCaption =
   "Placeholder photography · mixed black and white, amber stage light, blue duotone, and archival treatments";

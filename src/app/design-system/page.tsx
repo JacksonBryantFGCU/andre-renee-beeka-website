@@ -265,7 +265,7 @@ export default function DesignSystemPage() {
             </div>
             <div className="mt-[20px] flex flex-wrap gap-[24px] text-[17px]">
               <TextLink href="/design-system">Default link</TextLink>
-              <TextLink external href="#">
+              <TextLink external href="https://example.com">
                 External link
               </TextLink>
             </div>
@@ -293,7 +293,7 @@ export default function DesignSystemPage() {
               <TextLink href="/design-system" tone="dark">
                 Default link
               </TextLink>
-              <TextLink external href="#" tone="dark">
+              <TextLink external href="https://example.com" tone="dark">
                 External link
               </TextLink>
             </div>

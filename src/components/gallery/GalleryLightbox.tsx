@@ -1,0 +1,214 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { cn } from "@/lib/cn";
+import type { GalleryImage, MediaRatio } from "@/data/types";
+import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
+import { Meta } from "@/components/ui/Meta";
+import { galleryIntro } from "@/data/gallery";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+const control =
+  "flex shrink-0 cursor-pointer items-center justify-center border border-smoke " +
+  "bg-transparent text-cream transition-colors duration-200 " +
+  "hover:border-signal-teal hover:text-signal-teal";
+
+/**
+ * Width of the viewed frame, as the larger size that still fits both axes.
+ *
+ * Clamping an aspect-ratio box on one axis does not re-derive the other, so
+ * `max-height` alone squashes upright frames on short screens. Sizing the width
+ * against the container's own box instead keeps every ratio exact at any
+ * viewport. Written out per ratio so the classes survive Tailwind's scanner.
+ */
+const frameWidth: Record<MediaRatio, string> = {
+  "4/5": "w-[min(100cqw,calc(100cqh*4/5))]",
+  "3/2": "w-[min(100cqw,calc(100cqh*3/2))]",
+  "4/3": "w-[min(100cqw,calc(100cqh*4/3))]",
+  "16/9": "w-[min(100cqw,calc(100cqh*16/9))]",
+  "1/1": "w-[min(100cqw,100cqh)]",
+};
+
+const arrowControl = cn(control, "h-[54px] w-[54px]");
+const closeControl = cn(control, "h-[50px] w-[50px]");
+
+function describe(image: GalleryImage) {
+  return image.media.kind === "placeholder"
+    ? image.media.label
+    : image.media.alt;
+}
+
+/**
+ * Minimal photograph viewer, present because the approved design includes one.
+ *
+ * No dependency: focus is moved in and trapped, Escape closes, the arrow keys
+ * move between photographs and wrap at both ends, and focus returns to the
+ * gallery item that opened the viewer. The design has no entrance animation, so
+ * there is nothing here for reduced-motion users to opt out of.
+ */
+export function GalleryLightbox({
+  images,
+  index,
+  onClose,
+  onPrevious,
+  onNext,
+}: {
+  images: GalleryImage[];
+  index: number;
+  onClose: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const image = images[index];
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    const { body } = document;
+    const previousOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
+
+    panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+
+    return () => {
+      body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const panel = panelRef.current;
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        onPrevious();
+        return;
+      }
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        onNext();
+        return;
+      }
+
+      if (event.key !== "Tab" || !panel) return;
+
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || !panel.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose, onNext, onPrevious]);
+
+  if (!image) return null;
+
+  const position = `${index + 1} of ${images.length}`;
+  const caption = image.media.caption ?? describe(image);
+
+  return (
+    <div
+      aria-label="Photograph viewer"
+      aria-modal="true"
+      className="fixed inset-0 z-[100] flex flex-col bg-[rgba(10,10,10,0.97)] p-[22px] text-cream"
+      ref={panelRef}
+      role="dialog"
+    >
+      <div className="flex items-center justify-between gap-[16px]">
+        {/* The counter is the viewer's only position cue, so it is announced
+            when it changes rather than only being visible. */}
+        <div aria-live="polite">
+          <Meta className="text-signal-teal" size="base" tracking="wide">
+            {position}
+          </Meta>
+        </div>
+        <button className={closeControl} onClick={onClose} type="button">
+          <span aria-hidden="true" className="text-[17px] leading-none">
+            ✕
+          </span>
+          <span className="sr-only">Close viewer</span>
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 items-center gap-[20px] py-[18px]">
+        <button
+          className={cn(arrowControl, "hidden md:flex")}
+          onClick={onPrevious}
+          type="button"
+        >
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            ←
+          </span>
+          <span className="sr-only">Previous photograph</span>
+        </button>
+
+        <figure className="m-0 flex h-full min-h-0 min-w-0 flex-1 flex-col items-center">
+          <div className="flex w-full min-h-0 flex-1 items-center justify-center [container-type:size]">
+            <PlaceholderMedia
+              className={cn("h-auto", frameWidth[image.media.ratio])}
+              media={image.media}
+            />
+          </div>
+          <figcaption className="mt-[14px] text-center font-meta text-[18px] tracking-[0.08em] text-smoke uppercase">
+            {caption}
+            {image.media.credit ? ` · ${image.media.credit}` : null}
+          </figcaption>
+        </figure>
+
+        <button
+          className={cn(arrowControl, "hidden md:flex")}
+          onClick={onNext}
+          type="button"
+        >
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            →
+          </span>
+          <span className="sr-only">Next photograph</span>
+        </button>
+      </div>
+
+      {/* Below 760px the side controls would sit on top of the photograph and
+          its caption, so they move to their own row underneath. */}
+      <div className="flex items-center justify-center gap-[16px] pb-[12px] md:hidden">
+        <button className={arrowControl} onClick={onPrevious} type="button">
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            ←
+          </span>
+          <span className="sr-only">Previous photograph</span>
+        </button>
+        <button className={arrowControl} onClick={onNext} type="button">
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            →
+          </span>
+          <span className="sr-only">Next photograph</span>
+        </button>
+      </div>
+
+      <p className="m-0 text-center font-meta text-[17px] tracking-[0.08em] text-smoke uppercase">
+        {galleryIntro.lightboxHint}
+      </p>
+    </div>
+  );
+}

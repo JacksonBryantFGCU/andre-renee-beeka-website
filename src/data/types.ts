@@ -254,7 +254,8 @@ export interface GalleryCollection {
 /* -------------------------------------------------------------------------- */
 
 export type PressCategory =
-  | "Session notes"
+  /** Written by the artists themselves. */
+  | "Story"
   | "Interview"
   | "Review"
   | "News"
@@ -272,6 +273,13 @@ export interface PressItem extends Verifiable {
   source: string;
   /** True when the source is an outside publication. */
   external: boolean;
+  /**
+   * Live URL of the article.
+   *
+   * Omitted while the destination is unknown. The UI then renders an inert
+   * card with a "not yet available" label — never a dead `#` link and never a
+   * fabricated internal article route.
+   */
   href?: string;
   image: MediaAsset;
 }

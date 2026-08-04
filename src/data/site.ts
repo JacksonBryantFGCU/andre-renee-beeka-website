@@ -17,13 +17,20 @@ export const siteSettings: SiteSettings = {
     "© 2026 Andre & Renee Beeka — design concept with placeholder content and photography.",
 };
 
-/** Header navigation. Matches the five items in the approved design. */
+/**
+ * Header navigation.
+ *
+ * The five items and their order come from the approved design. The prototype's
+ * internal state names are mapped to clearer public routes — its `story` page is
+ * published as "Our Story" at /about, and its `support` page as "Contact" at
+ * /contact. Home is reached through the wordmark, as in the design.
+ */
 export const primaryNav: NavItem[] = [
   { label: "Music", href: "/albums" },
-  { label: "Story", href: "/about" },
+  { label: "Our Story", href: "/about" },
   { label: "Across the Years", href: "/across-the-years" },
   { label: "Gallery", href: "/gallery" },
-  { label: "Support", href: "/contact" },
+  { label: "Contact", href: "/contact" },
 ];
 
 /**
@@ -31,12 +38,12 @@ export const primaryNav: NavItem[] = [
  * its own in this build and would otherwise have no entry point.
  */
 export const footerNav: NavItem[] = [
+  { label: "Our Story", href: "/about" },
   { label: "Music", href: "/albums" },
-  { label: "Story", href: "/about" },
   { label: "Across the Years", href: "/across-the-years" },
   { label: "Gallery", href: "/gallery" },
   { label: "Press & stories", href: "/press" },
-  { label: "Support & contact", href: "/contact" },
+  { label: "Contact", href: "/contact" },
 ];
 
 /**
@@ -48,6 +55,15 @@ export const footerDetailNav: PlaceholderNavItem[] = [
   { label: "Terms", href: null },
   { label: "Shipping & returns", href: null },
 ];
+
+/** Global 404, from the approved v3 error page. */
+export const notFoundContent = {
+  eyebrow: "Error 404",
+  title: "This one's not in the catalog.",
+  body: "The link may be old, or the page may have moved. The records, the archive, and the photographs are all still here.",
+  primaryCta: { label: "Back to home", href: "/" },
+  secondaryCta: { label: "Explore the music", href: "/albums" },
+};
 
 /** Destinations are unknown, so these render inert until real URLs arrive. */
 export const socialLinks: SocialLink[] = [

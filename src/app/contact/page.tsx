@@ -1,0 +1,166 @@
+import type { Metadata } from "next";
+import { ContactForm } from "@/components/contact/ContactForm";
+import { Section } from "@/components/layout/Section";
+import { Button } from "@/components/ui/Button";
+import { Eyebrow } from "@/components/ui/Eyebrow";
+import { Heading } from "@/components/ui/Heading";
+import { Meta } from "@/components/ui/Meta";
+import { Text } from "@/components/ui/Text";
+import {
+  contactFormContent,
+  contactIntro,
+  contactMeta,
+  musicWithPurpose,
+  supportTiles,
+} from "@/data/contact";
+import { donationCommitments } from "@/data/donations";
+
+export const metadata: Metadata = {
+  // Absolute so the root layout's "— {site name}" template is not appended on
+  // top of the name already in this title.
+  title: { absolute: contactMeta.title },
+  // No organization name appears here: every commitment is still unapproved.
+  description: contactMeta.description,
+};
+
+const chip =
+  "inline-block border border-sand px-[16px] py-[11px] font-meta text-[17px] " +
+  "tracking-[0.08em] whitespace-nowrap uppercase";
+
+/**
+ * /contact — the approved v3 "Support & contact" page.
+ *
+ * Nothing on this page publishes an address or URL that has not been supplied:
+ * streaming destinations render as inert labels, no email address is printed,
+ * and no show dates are claimed. The form is a prototype (see ContactForm).
+ */
+export default function ContactPage() {
+  return (
+    <>
+      <Section spacing="sm" tone="black">
+        <Heading as="h1" size="pageSm">
+          {contactIntro.title}
+        </Heading>
+        <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
+          {contactIntro.body}
+        </Text>
+      </Section>
+
+      <Section spacing="md" tone="sleeve">
+        <h2 className="sr-only">Ways to support the music</h2>
+        {/* Hairline grid: 1px Border Sand dividers showing through the gaps.
+            No rounded corners and no shadows anywhere in this design. */}
+        <div className="grid grid-cols-1 gap-px border border-sand bg-sand md:grid-cols-2 lg:grid-cols-3">
+          {supportTiles.map((tile) => (
+            <div className="bg-sleeve p-[32px]" key={tile.id}>
+              <Heading as="h3" className="mb-[12px]" size="tile">
+                {tile.title}
+              </Heading>
+              <Text className="mb-[20px] text-ink-soft" size="sm">
+                {tile.body}
+              </Text>
+
+              {tile.action ? (
+                <Button href={tile.action.href} size="md" variant="primary">
+                  {tile.action.label}
+                </Button>
+              ) : null}
+
+              {tile.links ? (
+                <ul className="flex list-none flex-wrap gap-[8px] p-0">
+                  {tile.links.map((link) => (
+                    <li key={link.label}>
+                      {link.href ? (
+                        <a
+                          className={`${chip} text-ink transition-colors duration-200 hover:border-ink`}
+                          href={link.href}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          {link.label}
+                          <span aria-hidden="true"> ↗</span>
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      ) : (
+                        <span className={`${chip} text-graphite`}>
+                          {link.label}
+                          <span className="sr-only">
+                            {" "}
+                            — link not yet available
+                          </span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              {tile.status ? (
+                <Meta className="block border border-sand p-[12px] text-graphite" size="sm" tracking="tight">
+                  {tile.status}
+                </Meta>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        innerClassName="grid grid-cols-1 items-start gap-[40px] lg:grid-cols-2 lg:gap-[56px]"
+        spacing="md"
+        tone="blue"
+      >
+        <div>
+          <Eyebrow tone="dark">{musicWithPurpose.eyebrow}</Eyebrow>
+          <Heading as="h2" className="mt-[14px]" size="sectionSm">
+            {musicWithPurpose.title}
+          </Heading>
+          <Text className="mt-[20px] max-w-[48ch] text-cream-dim" size="base">
+            {musicWithPurpose.body}
+          </Text>
+        </div>
+
+        <div className="grid gap-[18px]">
+          {donationCommitments.map((commitment) => (
+            <div
+              className="border-t-2 border-signal-teal bg-amp-black p-[26px]"
+              key={commitment.id}
+            >
+              <Heading as="h3" size="sub">
+                {commitment.organization}
+              </Heading>
+              <Text className="mt-[12px] text-cream-dim" size="sm">
+                {commitment.contribution} from{" "}
+                <em>{commitment.releaseTitle}</em>, {commitment.period}.{" "}
+                {commitment.basis} {commitment.taxStatement}
+              </Text>
+            </div>
+          ))}
+          <Meta className="block text-smoke" size="sm">
+            {musicWithPurpose.note}
+          </Meta>
+        </div>
+      </Section>
+
+      <Section
+        innerClassName="grid grid-cols-1 items-start gap-[40px] lg:grid-cols-[0.8fr_1.2fr] lg:gap-[56px]"
+        spacing="md"
+        tone="sleeve"
+      >
+        <div>
+          <Heading as="h2" size="sectionSm">
+            {contactFormContent.heading}
+          </Heading>
+          <Text className="mt-[18px] text-ink-soft" size="base">
+            {contactFormContent.body}
+          </Text>
+          <Meta className="mt-[18px] block text-graphite" size="sm">
+            {contactFormContent.notConnectedNotice}
+          </Meta>
+        </div>
+
+        <ContactForm />
+      </Section>
+    </>
+  );
+}
