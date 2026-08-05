@@ -1,6 +1,27 @@
 import { isSanityConfigured } from "@/sanity/lib/env-check";
 
 /**
+ * Caching policy for all content-source reads.
+ *
+ * Every `client.fetch()` call in `src/content/*.ts` passes this as its Next.js
+ * `next.revalidate` option. This is deliberately centralized here rather than
+ * set ad hoc per page/query, so the whole site shares one predictable
+ * freshness window. Only published documents are ever fetched (the client has
+ * no draft/preview perspective configured), so there is nothing user-specific
+ * to bypass the cache for.
+ *
+ * - Production: pages stay statically generated (no route is forced
+ *   `dynamic`), and the underlying data is revalidated in the background at
+ *   most every 10 minutes.
+ * - Development: `0` makes Next.js revalidate on every request (see
+ *   https://nextjs.org/docs/app/api-reference/functions/fetch#optionsnextrevalidate),
+ *   so a Studio publish shows up on the next reload instead of waiting out a
+ *   10-minute window — paired with `useCdn: false` in the Sanity client so
+ *   neither cache layer holds a stale published document locally.
+ */
+export const REVALIDATE_SECONDS = process.env.NODE_ENV === "production" ? 600 : 0;
+
+/**
  * Runs a Sanity fetch with the project's fallback strategy.
  *
  * - Sanity unconfigured (no env vars) → returns `data: null` silently. This is

@@ -39,11 +39,20 @@ const albumSummaryFields = /* groq */ `{
     id, label, formatType, price, currency, physical, enabled, displayOrder,
     verification ${verificationFields}
   },
+  // Included on the summary too (not just the detail payload) so catalogue
+  // cards can show the cause badge and pages like /contact can list every
+  // active commitment without a second per-album fetch.
+  donationCommitment{
+    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,
+    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,
+    verification ${verificationFields}
+  },
   verification ${verificationFields}
 }`;
 
 const albumDetailFields = /* groq */ `{
   _id,
+  _updatedAt,
   title,
   "slug": slug.current,
   coverImage ${imageFields},
@@ -133,11 +142,13 @@ export const ARTIST_PROFILES_QUERY = defineQuery(/* groq */ `
 /* -------------------------------------------------------------------------- */
 
 export const FEATURED_ALBUM_QUERY = defineQuery(/* groq */ `
-  *[_type == "album" && featured == true] | order(releaseDate desc)[0] ${albumDetailFields}
+  *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] ${albumDetailFields}
 `);
 
+// Only albums with a real slug are listed — a card with no valid slug would
+// otherwise link to a page that can never resolve (see normalizeAlbumSummary).
 export const ALBUMS_QUERY = defineQuery(/* groq */ `
-  *[_type == "album"] | order(releaseDate desc) ${albumSummaryFields}
+  *[_type == "album" && defined(slug.current)] | order(releaseDate desc) ${albumSummaryFields}
 `);
 
 export const ALBUM_SLUGS_QUERY = defineQuery(/* groq */ `
