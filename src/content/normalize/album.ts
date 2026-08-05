@@ -1,3 +1,5 @@
+import { resolveCommerceReadiness } from "@/commerce/readiness";
+import type { TrustedCommerceFormat } from "@/commerce/types";
 import type {
   Album,
   AlbumAvailability,
@@ -25,6 +27,44 @@ const AVAILABILITY_MAP: Record<string, AlbumAvailability> = {
 /** Only formats the UI currently renders. "other" formats are excluded until the UI supports them. */
 const SUPPORTED_FORMAT_IDS = new Set(["vinyl", "cd", "digital"]);
 
+/**
+ * Builds the trusted, server-only commerce record the readiness resolver
+ * needs. This is the one place raw Stripe/R2 identifiers from Sanity are
+ * read — they are consumed here and never returned from this module (see
+ * `normalizeFormats`, which only keeps the resulting public
+ * `commerceReadiness` enum).
+ */
+function toTrustedCommerceFormat(f: NonNullable<SanityAlbum["formats"]>[number]): TrustedCommerceFormat {
+  const isDigital = f.formatType === "digital";
+  const hasPrice = Boolean(f.stripePriceId);
+  const hasFulfillment = Boolean(f.r2ObjectKey || f.downloadFilename || f.contentType);
+
+  return {
+    formatId: f.id ?? "",
+    formatType: f.formatType ?? "",
+    kind: isDigital ? "digital" : "physical",
+    commerceEnabled: Boolean(f.commerceEnabled),
+    price: hasPrice
+      ? {
+          priceId: f.stripePriceId ?? "",
+          productId: f.stripeProductId ?? undefined,
+          unitAmount: f.unitAmount ?? 0,
+          currency: (f.currency ?? "").toLowerCase(),
+        }
+      : undefined,
+    fulfillment: hasFulfillment
+      ? {
+          objectKey: f.r2ObjectKey ?? "",
+          downloadFilename: f.downloadFilename ?? "",
+          contentType: f.contentType ?? "",
+          approxFileSizeBytes: f.approxFileSizeBytes ?? undefined,
+          downloadEnabled: Boolean(f.downloadEnabled),
+        }
+      : undefined,
+    verificationStatus: f.commerceVerificationStatus === "verified" ? "verified" : "unverified",
+  };
+}
+
 function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
   return (sanity ?? [])
     .filter((f): f is NonNullable<typeof f> => Boolean(f?.formatType && SUPPORTED_FORMAT_IDS.has(f.formatType)))
@@ -34,6 +74,7 @@ function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
       id: f.formatType as AlbumFormat["id"],
       label: f.label || f.formatType!,
       price: f.price ?? 0,
+      commerceReadiness: resolveCommerceReadiness(toTrustedCommerceFormat(f)).state,
       ...toVerifiable(f.verification),
     }));
 }

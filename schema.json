@@ -2333,6 +2333,111 @@
             "name": "verification"
           },
           "optional": true
+        },
+        "commerceEnabled": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "boolean"
+          },
+          "optional": true
+        },
+        "stripePriceId": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "stripeProductId": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "unitAmount": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "number"
+          },
+          "optional": true
+        },
+        "r2ObjectKey": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "downloadFilename": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "contentType": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "union",
+            "of": [
+              {
+                "type": "string",
+                "value": "application/zip"
+              },
+              {
+                "type": "string",
+                "value": "audio/flac"
+              },
+              {
+                "type": "string",
+                "value": "audio/wav"
+              },
+              {
+                "type": "string",
+                "value": "audio/mpeg"
+              }
+            ]
+          },
+          "optional": true
+        },
+        "approxFileSizeBytes": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "number"
+          },
+          "optional": true
+        },
+        "downloadEnabled": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "boolean"
+          },
+          "optional": true
+        },
+        "internalFulfillmentNote": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "commerceVerificationStatus": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "union",
+            "of": [
+              {
+                "type": "string",
+                "value": "unverified"
+              },
+              {
+                "type": "string",
+                "value": "verified"
+              }
+            ]
+          },
+          "optional": true
         }
       }
     }

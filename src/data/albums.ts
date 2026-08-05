@@ -32,6 +32,11 @@ function format(
     id,
     label,
     price,
+    // Placeholder data has no Stripe/R2 configuration behind it — digital
+    // formats are always "unavailable" here, never "testReady". Only
+    // Sanity-sourced formats (src/content/normalize/album.ts) can resolve
+    // to "configuring" or "testReady".
+    commerceReadiness: id === "digital" ? "unavailable" : "physical",
     verification: "unverified",
     verificationNote: PRICE_PENDING,
   };

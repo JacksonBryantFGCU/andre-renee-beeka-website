@@ -37,6 +37,9 @@ const albumSummaryFields = /* groq */ `{
   featured,
   formats[]{
     id, label, formatType, price, currency, physical, enabled, displayOrder,
+    commerceEnabled, stripePriceId, stripeProductId, unitAmount,
+    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,
+    commerceVerificationStatus,
     verification ${verificationFields}
   },
   // Included on the summary too (not just the detail payload) so catalogue
@@ -63,6 +66,9 @@ const albumDetailFields = /* groq */ `{
   fullDescription,
   formats[]{
     id, label, formatType, price, currency, physical, enabled, displayOrder,
+    commerceEnabled, stripePriceId, stripeProductId, unitAmount,
+    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,
+    commerceVerificationStatus,
     verification ${verificationFields}
   },
   availability,

@@ -190,9 +190,12 @@ until a real storefront exists, in which case `PurchasePanel` renders a
 disabled "Buy Album" button with a note that online purchasing isn't live
 yet. When a real external retailer link is supplied (`kind: "external"`,
 `href` set), the same button becomes a working link that opens the retailer
-in a new tab. There is no checkout route, no Stripe or payment integration,
-and no "secure payment" copy anywhere in this prototype — album pages only
-ever link out or explain that purchasing isn't available yet.
+in a new tab. There is no checkout route, no webhook route, no download
+route, and no "secure payment" copy anywhere in this codebase — album pages
+only ever link out or explain that purchasing isn't available yet. A
+Stripe/R2 **digital-commerce foundation** exists server-side (see
+[Digital commerce architecture](#digital-commerce-architecture)) but does
+not yet power any customer-facing purchase or download.
 
 **The contact form does not send anything.**
 `src/components/contact/ContactForm.tsx` validates locally (name, email
@@ -222,8 +225,12 @@ open.
 - No fabricated public claims, and no links that point at destinations that
   don't exist (`socialLinks` / `streamingLinks` render as inert labels while
   `href` is `null`, never as `href="#"`).
-- No preview mode, live editing, Stripe, or contact-form delivery exists
-  anywhere in this codebase — don't describe any of them as implemented.
+- No preview mode, live editing, working Stripe Checkout, or contact-form
+  delivery exists anywhere in this codebase — don't describe any of them as
+  implemented. The digital-commerce foundation (server-only config, Sanity
+  fields, readiness resolver, diagnostics) exists but deliberately stops
+  short of a working purchase — see
+  [Digital commerce architecture](#digital-commerce-architecture).
 
 ## Sanity CMS architecture
 
@@ -421,6 +428,142 @@ writes to Sanity; only `-- --yes` does.
 - `createOrReplace` is scoped to just these `seed.*`/`siteSettings`
   documents, so re-running the script cannot touch unrelated content.
 
+## Digital commerce architecture
+
+**Phase 7A status: server-only foundation only. No working checkout, no
+webhook, no customer download, no live payment.** This section documents
+what exists today; it is not a description of a working purchase flow.
+
+### Intended future architecture
+
+Digital purchases are meant to eventually work like this: the browser sends
+only a stable album slug and format ID; the server looks up the matching
+Stripe Price and R2 object from Sanity, creates a Stripe-hosted Checkout
+Session, and — after a webhook confirms payment — issues a short-lived
+presigned R2 download link. The browser never supplies a price, a Stripe
+Price/Product ID, or an R2 object key, and no permanent public URL to an
+album file is ever created.
+
+### What Phase 7A actually built
+
+- **`src/commerce/env.ts`** — centralized, server-only (`import "server-only"`)
+  reading of all commerce environment variables. Every reader is
+  non-throwing: an unconfigured or partially-configured environment is a
+  valid state (`unconfigured` / `stripeOnly` / `r2Only` /
+  `foundationConfigured`), not an error, so the public site builds and
+  renders with no commerce variables set at all.
+- **`src/commerce/types.ts`** — domain types (`CommerceReadinessState`,
+  `TrustedCommerceFormat`, `PrivateFulfillmentConfig`, etc.). Raw Stripe/R2
+  SDK types and raw Sanity query-result types never cross into UI
+  components.
+- **`src/commerce/stripe.ts`** / **`src/commerce/r2.ts`** — lazy, server-only
+  clients. Neither makes a network call at import time. The Stripe client
+  refuses to initialize with a live secret key outside `NODE_ENV=production`.
+  Both expose only read-only diagnostic probes in this phase (Stripe
+  balance-retrieve for authentication, R2 `HeadBucket`/`HeadObject`) — no
+  Product, Price, Checkout Session, Payment Intent, Charge, upload, or
+  delete call exists anywhere in the codebase.
+- **`src/commerce/readiness.ts`** — the resolver. Given a trusted,
+  server-only album-format record, it returns one of four public states:
+  `physical` (not digital), `unavailable` (digital, commerce not enabled),
+  `configuring` (enabled but incomplete/unverified), or `testReady` (fully
+  configured and verified — safe to build a future test-mode checkout on).
+  It never makes a network call and never throws.
+- **`src/commerce/validation.ts`** — pure shape checks for a Stripe Price ID,
+  a Stripe Product ID, a unit amount, a currency, an R2 object key, a
+  download filename, a content type, and presigned-URL expiration bounds
+  (60–900 seconds). Shape-only: none of these confirm the identifier exists
+  in the live Stripe/R2 account.
+
+### Stripe Product/Price relationship
+
+Each digital `albumFormat` in Sanity optionally references one Stripe Price
+(`stripePriceId`, e.g. `price_...`) and, informationally, the Product it
+belongs to (`stripeProductId`, e.g. `prod_...`). The Price ID is the only
+identifier a future Checkout Session would actually use; the browser never
+supplies or overrides it. Products and Prices are created manually in the
+Stripe Dashboard (test mode) — nothing in this codebase creates or mutates
+them.
+
+### R2's role
+
+Cloudflare R2 holds the private, downloadable album files. The bucket used
+in development is private, and every credential in `.env.local` is scoped to
+that one bucket. `src/commerce/r2.ts` never constructs a public URL, and no
+presigned customer download link exists yet — that is explicitly deferred to
+a later phase (Phase 7B+). A single harmless dummy ZIP is uploaded at
+`albums/the-long-room/the-long-room-test-download.zip`, referenced only by
+the diagnostics script, and clearly marked as development/test data — no
+real music has been uploaded.
+
+### Sanity mapping
+
+`albumFormat` (`src/sanity/schemaTypes/objects/albumFormat.ts`) gained a
+"Digital commerce" field group, visible only when `formatType: "digital"`:
+`commerceEnabled`, `stripePriceId`, `stripeProductId`, `unitAmount`,
+`r2ObjectKey`, `downloadFilename`, `contentType`, `approxFileSizeBytes`,
+`downloadEnabled`, `internalFulfillmentNote`, and
+`commerceVerificationStatus`. No credentials, webhook secrets, or presigned
+URLs are ever stored in Sanity. Validation uses warnings for an incomplete
+prototype setup and hard errors only for contradictions (e.g.
+`commerceEnabled` on with no Price ID, or `downloadEnabled` on with no
+object key).
+
+**These private fields never reach the browser.** `src/content/normalize/
+album.ts` reads them, runs each format through the readiness resolver
+server-side, and keeps only the resulting public `commerceReadiness` enum on
+the `AlbumFormat` object handed to `PurchasePanel` (a Client Component) —
+the Stripe/R2 identifiers themselves are consumed and discarded before that
+serialization boundary.
+
+### Test-mode-only status
+
+The Stripe account, product, and price referenced by this foundation are
+**test mode only**. `src/commerce/stripe.ts` actively rejects a live secret
+key outside production. There is no live-payment code path in this
+repository.
+
+### Environment variables
+
+All server-only (no `NEXT_PUBLIC_` prefix), see `.env.example`:
+
+| Variable | Purpose |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Stripe secret key, test mode (`sk_test_...`). |
+| `STRIPE_WEBHOOK_SECRET` | Intentionally empty — no webhook route exists yet. |
+| `R2_ACCOUNT_ID` | Cloudflare account ID. |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | Bucket-scoped R2 API token. |
+| `R2_BUCKET_NAME` | The private development bucket. |
+| `R2_ENDPOINT` | The account's S3-compatible endpoint. |
+
+### Diagnostic commands
+
+```bash
+pnpm commerce:diagnose               # configuration report only — no network call
+pnpm commerce:diagnose -- --connect  # adds read-only Stripe/R2 connectivity probes
+```
+
+The base report lists, per album format: album slug, format ID, digital vs.
+physical, whether commerce is enabled, whether a Stripe Price looks
+configured, whether R2 fulfillment looks configured, the resolved readiness
+state, and the safe failure reason. `--connect` additionally authenticates
+against Stripe (read-only balance retrieve) and confirms R2 bucket/object
+access (read-only `HeadBucket`/`HeadObject`) — object keys are always
+masked in the output, and no secret value is ever printed.
+
+### Phase 7A boundaries
+
+Implemented: dependencies, server-only commerce configuration, commerce
+domain types, Sanity schema additions, GROQ/normalizer updates, the Stripe
+and R2 client foundations, the readiness resolver, safe UI readiness copy,
+and diagnostics.
+
+Deferred to a later phase: the Checkout Session endpoint and Stripe
+redirect, the webhook route and signature verification, payment
+fulfillment, the customer download endpoint, presigned customer download
+links, any live payment, and any Product/Price creation or R2
+upload/delete through application code.
+
 ## Current integration status
 
 - The public UI (all routes above) is complete and reads exclusively from
@@ -454,9 +597,13 @@ Not implemented, and explicitly out of scope for the current phase:
 
 - Wiring public pages to `src/content/` (Sanity) instead of `src/data/`
 - Draft-mode preview, Visual Editing, and the Presentation tool
-- Stripe/checkout and any real payment flow
+- Stripe Checkout Session creation, the Checkout redirect, and any live
+  payment (Phase 7A built the server-only foundation only — see
+  [Digital commerce architecture](#digital-commerce-architecture))
+- Stripe webhook route and signature verification
+- Customer download endpoint and presigned R2 download links
 - Contact-form email delivery or storage
-- Authentication
+- Authentication, customer accounts, order database
 - Analytics, newsletter signup
 
 ### Known limitations
@@ -481,6 +628,7 @@ pnpm build                    # production build (public UI + /studio)
 pnpm sanity:schema:extract    # regenerate schema.json
 pnpm sanity:typegen           # regenerate sanity.types.ts
 pnpm sanity:seed              # dry run only by default — see Seed workflow
+pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
 ```
 
 ## Known issues or warnings

@@ -35,6 +35,19 @@ export function PurchasePanel({
     purchasable && album.purchase.kind === "external" && Boolean(album.purchase.href);
   const showQuantity = purchasable && selected && isPhysicalFormat(selected.id);
 
+  // Digital-commerce readiness is format-level and distinct from the
+  // album-level external retailer link above. It never enables a working
+  // payment button in this phase — only the disabled-state copy changes.
+  const digitalNote =
+    purchasable && !purchaseEnabled && selected?.id === "digital"
+      ? {
+          unavailable: "Online purchasing will be available at launch.",
+          configuring: "Digital purchasing is being configured.",
+          testReady: "Digital checkout setup is complete — test purchases are coming soon.",
+          physical: undefined,
+        }[selected.commerceReadiness]
+      : undefined;
+
   function onSelectFormat(id: AlbumFormat["id"]) {
     setFormatId(id);
     // A different format is a different product; start the count over.
@@ -98,7 +111,7 @@ export function PurchasePanel({
             ? "Release date and pricing to be announced."
             : purchaseEnabled
               ? "Purchases are completed on the artists' storefront."
-              : "Online purchasing will be available at launch."}
+              : (digitalNote ?? "Online purchasing will be available at launch.")}
       </Meta>
     </div>
   );
