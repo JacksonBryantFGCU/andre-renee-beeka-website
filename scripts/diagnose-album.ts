@@ -42,21 +42,30 @@ async function main() {
     console.log("[diagnose:album] configured=false source=fallback reason=sanity-unconfigured");
     return;
   }
-  console.log("[diagnose:album] configured=true");
+  // projectId/dataset/apiVersion are explicitly documented as public/safe to
+  // expose (see .env.example) — they're compiled into the client-side JS
+  // bundle regardless, so printing them here is safe and lets a mismatch
+  // between this process and the Studio session you're comparing against be
+  // spotted directly, without needing to read any .env file.
+  const { projectId, dataset, apiVersion } = await import("../src/sanity/env");
+  console.log(`[diagnose:album] projectId=${projectId} dataset=${dataset} apiVersion=${apiVersion}`);
 
   let sanity: AlbumDiagnosticResult | null;
+  let totalAlbumCount: number | null = null;
   try {
     // Imported dynamically, and only once configuration is confirmed —
     // constructing the client eagerly (a top-level import) throws when
     // Sanity is unconfigured, per src/sanity/env.ts's assertValue.
     const { client } = await import("../src/sanity/lib/client");
     sanity = await client.fetch<AlbumDiagnosticResult | null>(ALBUM_BY_SLUG_QUERY, { slug });
+    totalAlbumCount = await client.fetch<number>(`count(*[_type == "album"])`);
   } catch (error) {
     console.log(`[diagnose:album] source=fallback reason=query-failed (${(error as Error).message})`);
     return;
   }
 
   if (!sanity) {
+    console.log(`[diagnose:album] totalAlbumDocumentsInDataset=${totalAlbumCount}`);
     console.log("[diagnose:album] found=false source=fallback reason=no-published-document-for-slug");
     return;
   }
