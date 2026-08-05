@@ -67,6 +67,23 @@ function normalizeCredits(sanity: SanityAlbumDetail["credits"]): AlbumCredits {
 
   const allVerified = entries.length > 0 && entries.every((c) => c.verification?.status === "verified");
 
+  // `AlbumCredits` is a fixed four-field shape (written/produced/engineered/
+  // band) while Sanity models an open list of role/name entries. Any role
+  // that doesn't match one of the four known keyword patterns has nowhere
+  // safe to go — rather than guess an attribution, it's dropped, with a
+  // dev-only warning so the gap is visible without ever showing a public
+  // "unrecognized role" badge.
+  if (process.env.NODE_ENV !== "production") {
+    const patterns = Object.values(CREDIT_ROLE_PATTERNS);
+    const unrecognized = entries.filter((c) => !c.role || !patterns.some((p) => p.test(c.role!)));
+    if (unrecognized.length > 0) {
+      console.warn(
+        "[content/album] dropping unrecognized credit role(s):",
+        unrecognized.map((c) => c.role ?? "(none)"),
+      );
+    }
+  }
+
   return {
     writtenBy: findNames(CREDIT_ROLE_PATTERNS.writtenBy),
     producedBy: findNames(CREDIT_ROLE_PATTERNS.producedBy),
@@ -157,7 +174,7 @@ export function normalizeAlbumSummary(sanity: SanityAlbumSummary): Album {
     credits: [],
     purchase: null,
     streamingLinks: null,
-    donationCommitment: null,
+    donationCommitment: sanity.donationCommitment,
   });
 }
 
@@ -217,6 +234,7 @@ function normalizeAlbumCommon(
       fallbackLabel: `${title} album cover`,
     }),
     donationCommitmentId: donation?.id,
+    donationCommitment: donation ?? undefined,
     purchase: normalizePurchase(extra.purchase),
     streaming: normalizeStreaming(extra.streamingLinks),
     ...toVerifiable(sanity.verification),

@@ -8,15 +8,17 @@ import type {
   FEATURED_GALLERY_IMAGES_QUERY_RESULT,
   GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT,
 } from "@/sanity/types";
-import { fetchFromSanity, getSanityClient } from "./fetch";
+import { fetchFromSanity, getSanityClient, REVALIDATE_SECONDS } from "./fetch";
 import { groupGalleryImagesByCategory, normalizeGalleryImage } from "./normalize/gallery";
 
 export async function getGalleryCollections(): Promise<GalleryCollection[]> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT>(GALLERY_IMAGES_BY_CATEGORY_QUERY, {
-      category: null,
-    });
+    return client.fetch<GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT>(
+      GALLERY_IMAGES_BY_CATEGORY_QUERY,
+      { category: null },
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (!sanity || sanity.length === 0) return placeholderGalleryCollections;
@@ -27,9 +29,11 @@ export async function getGalleryCollections(): Promise<GalleryCollection[]> {
 export async function getGalleryImages(category?: string): Promise<GalleryImage[]> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT>(GALLERY_IMAGES_BY_CATEGORY_QUERY, {
-      category: category ?? null,
-    });
+    return client.fetch<GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT>(
+      GALLERY_IMAGES_BY_CATEGORY_QUERY,
+      { category: category ?? null },
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (sanity && sanity.length > 0) return sanity.map(normalizeGalleryImage);
@@ -46,7 +50,11 @@ export async function getGalleryImages(category?: string): Promise<GalleryImage[
 export async function getFeaturedGalleryImages(): Promise<GalleryImage[]> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<FEATURED_GALLERY_IMAGES_QUERY_RESULT>(FEATURED_GALLERY_IMAGES_QUERY);
+    return client.fetch<FEATURED_GALLERY_IMAGES_QUERY_RESULT>(
+      FEATURED_GALLERY_IMAGES_QUERY,
+      {},
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (sanity && sanity.length > 0) return sanity.map(normalizeGalleryImage);

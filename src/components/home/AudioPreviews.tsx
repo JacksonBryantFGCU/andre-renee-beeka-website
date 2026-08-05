@@ -3,10 +3,12 @@ import { AudioPlayer } from "@/components/media/AudioPlayer";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
-import { featuredAlbum, previewTracks } from "@/data/albums";
 import { listenContent } from "@/data/home";
+import type { Album } from "@/data/types";
 
-export function AudioPreviews() {
+export function AudioPreviews({ album }: { album: Album }) {
+  const previewTracks = album.tracks.filter((track) => track.hasPreview);
+
   return (
     <Section spacing="lg" tone="black">
       <div className="grid grid-cols-1 items-center gap-[32px] lg:grid-cols-[0.85fr_1.15fr] lg:gap-[64px]">
@@ -20,7 +22,7 @@ export function AudioPreviews() {
           </Text>
         </div>
 
-        <AudioPlayer albumTitle={featuredAlbum.title} tracks={previewTracks} />
+        <AudioPlayer albumTitle={album.title} tracks={previewTracks} />
       </div>
     </Section>
   );

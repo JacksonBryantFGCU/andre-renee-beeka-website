@@ -6,10 +6,10 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
+import { getCollaborations } from "@/content";
 import {
   collaborationEditorialNote,
   collaborationPendingLabel,
-  collaborations,
   yearsArchiveSection,
   yearsIntro,
   yearsMeta,
@@ -29,12 +29,19 @@ export const metadata: Metadata = {
 /**
  * /across-the-years — the approved v3 archive page.
  *
- * This page carries the site's highest factual risk. Every name below is
- * unverified reference material: the relationship verb is never presented as a
- * standalone claim, each row states "to be confirmed" in text rather than by
- * colour, and the editorial note is not optional furniture.
+ * This page carries the site's highest factual risk. A relationship only
+ * ever reads as settled fact when the source entry is both verified and has
+ * a confirmed (non-"unconfirmed") relationship type; every other entry keeps
+ * the "to be confirmed" wording rather than presenting the relationship verb
+ * as a standalone claim. The editorial note is not optional furniture.
+ *
+ * Road-case imagery stays placeholder-only: the schema has no distinct
+ * "archival ephemera" media type separate from the general gallery, and the
+ * approved layout expects exactly four square frames.
  */
-export default function AcrossTheYearsPage() {
+export default async function AcrossTheYearsPage() {
+  const collaborations = await getCollaborations();
+
   return (
     <>
       <Section
@@ -95,7 +102,10 @@ export default function AcrossTheYearsPage() {
                 <span className="sr-only">
                   {yearsArchiveSection.columns.relationship}:{" "}
                 </span>
-                {entry.relationship} · {collaborationPendingLabel}
+                {entry.relationship}
+                {entry.verification === "verified" ? null : (
+                  <> · {collaborationPendingLabel}</>
+                )}
               </Meta>
             </li>
           ))}

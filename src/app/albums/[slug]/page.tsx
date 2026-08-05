@@ -13,18 +13,23 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
+import { albumCoverNote, totalRuntimeMinutes } from "@/data/albums";
 import {
-  albumCoverNote,
-  albums,
   getAlbumBySlug,
-  relatedAlbums,
-  totalRuntimeMinutes,
-} from "@/data/albums";
-import { getDonationCommitment } from "@/data/donations";
-import { siteSettings } from "@/data/site";
+  getAlbumSlugs,
+  getRelatedAlbums,
+  getSiteSettings,
+} from "@/content";
 
-export function generateStaticParams() {
-  return albums.map((album) => ({ slug: album.slug }));
+/**
+ * Static params come from Sanity when configured and populated, and from the
+ * placeholder slugs otherwise — `getAlbumSlugs` already implements that
+ * fallback. Slugs are deduped so a slug present in both sources (e.g. during
+ * a partial migration) never produces a duplicate static path.
+ */
+export async function generateStaticParams() {
+  const slugs = await getAlbumSlugs();
+  return Array.from(new Set(slugs)).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -33,14 +38,14 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const album = getAlbumBySlug(slug);
+  const [album, { settings }] = await Promise.all([getAlbumBySlug(slug), getSiteSettings()]);
 
   if (!album) return {};
 
   return {
     // Absolute so the root layout's "— {site name}" template is not appended
     // on top of the name already in this title.
-    title: { absolute: `${album.title} | ${siteSettings.name}` },
+    title: { absolute: `${album.title} | ${settings.name}` },
     description: album.description,
   };
 }
@@ -51,12 +56,12 @@ export default async function AlbumPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const album = getAlbumBySlug(slug);
+  const album = await getAlbumBySlug(slug);
 
   if (!album) notFound();
 
-  const commitment = getDonationCommitment(album.donationCommitmentId);
-  const related = relatedAlbums(album.slug);
+  const commitment = album.donationCommitment;
+  const related = await getRelatedAlbums(album.slug);
   const runtime = totalRuntimeMinutes(album);
   const plannedPreviews = album.tracks.filter((track) => track.hasPreview).length;
   const availablePreviews = album.tracks.filter((track) => track.previewUrl).length;
@@ -98,6 +103,7 @@ export default async function AlbumPage({
                 </>
               }
               priority
+              sizes="(max-width: 1000px) 100vw, 50vw"
             />
           </div>
 

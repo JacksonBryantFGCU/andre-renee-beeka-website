@@ -172,6 +172,8 @@ export interface Album extends Verifiable {
   cover: MediaAsset;
   /** Id of a donation commitment attached to this release, if any. */
   donationCommitmentId?: string;
+  /** The full commitment record, when one is attached — avoids a separate by-id lookup against a fixed placeholder list. */
+  donationCommitment?: DonationCommitment;
   /**
    * Phase 1: purchase is a marked placeholder. No checkout exists yet.
    * `href` is an external retailer link when one is available.

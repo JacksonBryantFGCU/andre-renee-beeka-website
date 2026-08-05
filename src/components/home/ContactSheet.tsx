@@ -5,14 +5,20 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { contactSheetContent } from "@/data/home";
+import type { GalleryImage } from "@/data/types";
 
 /**
  * Five-frame mosaic. On desktop the first frame is wider and spans both rows;
  * at tablet it spans the full width above a 2×2 grid; on mobile everything
  * stacks. The hierarchy survives at every width — this is not an even grid.
+ *
+ * The layout needs exactly five frames, so a `getFeaturedGalleryImages`
+ * result with fewer than five falls back to the placeholder mosaic wholesale
+ * rather than rendering a partially-empty grid.
  */
-export function ContactSheet() {
-  const [lead, ...rest] = contactSheetContent.media;
+export function ContactSheet({ images }: { images: GalleryImage[] }) {
+  const media = images.length >= 5 ? images.slice(0, 5).map((image) => image.media) : contactSheetContent.media;
+  const [lead, ...rest] = media;
 
   return (
     <Section spacing="lg" tone="black">

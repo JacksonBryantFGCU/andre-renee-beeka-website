@@ -3,9 +3,10 @@ import { cn } from "@/lib/cn";
 import {
   footerDetailNav,
   footerNav,
-  siteSettings,
-  socialLinks,
+  siteSettings as placeholderSiteSettings,
+  socialLinks as placeholderSocialLinks,
 } from "@/data/site";
+import type { SiteSettings, SocialLink } from "@/data/types";
 import { Container } from "./Container";
 
 const columnHeading =
@@ -17,16 +18,25 @@ const listLink =
 const chip =
   "inline-block border border-outline-dark px-[15px] py-[10px] font-meta text-[17px] tracking-[0.08em] whitespace-nowrap uppercase transition-colors duration-200";
 
-export function SiteFooter({ preview = false }: { preview?: boolean }) {
+export function SiteFooter({
+  preview = false,
+  settings = placeholderSiteSettings,
+  socialLinks = placeholderSocialLinks,
+}: {
+  preview?: boolean;
+  /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
+  settings?: SiteSettings;
+  socialLinks?: SocialLink[];
+}) {
   const Tag = preview ? "div" : "footer";
 
   return (
     <Tag className={cn("bg-amp-black text-cream", preview && "border border-hairline")}>
       <Container className="grid grid-cols-1 gap-[44px] pt-[64px] pb-[36px] md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
         <div>
-          <p className="m-0 font-display text-[30px]">{siteSettings.name}</p>
+          <p className="m-0 font-display text-[30px]">{settings.name}</p>
           <p className="mt-[12px] max-w-[38ch] text-[17px] leading-[1.7] text-smoke">
-            {siteSettings.description}
+            {settings.description}
           </p>
           <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
             {socialLinks.map((link) => (
@@ -89,7 +99,7 @@ export function SiteFooter({ preview = false }: { preview?: boolean }) {
 
       <Container className="pb-[40px]">
         <p className="m-0 border-t border-hairline pt-[20px] text-[16px] leading-[1.7] text-smoke">
-          {siteSettings.legalNotice} {siteSettings.copyright}
+          {settings.legalNotice} {settings.copyright}
         </p>
       </Container>
     </Tag>

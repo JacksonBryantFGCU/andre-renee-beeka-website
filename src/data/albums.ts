@@ -1,5 +1,6 @@
 import type { Album, AlbumCredits, AlbumFormat, MediaAsset, Track } from "./types";
 import { streamingLinks } from "./site";
+import { getDonationCommitment } from "./donations";
 
 const PRICE_PENDING = "Pricing, formats, inventory, and shipping rules are placeholders.";
 
@@ -85,6 +86,7 @@ export const albums: Album[] = [
     credits: CREDITS_PENDING,
     cover: cover("The Long Room"),
     donationCommitmentId: "harborlight",
+    donationCommitment: getDonationCommitment("harborlight"),
     purchase: PURCHASE_PLACEHOLDER,
     streaming: streamingLinks,
     verification: "unverified",
@@ -162,6 +164,7 @@ export const albums: Album[] = [
     credits: CREDITS_PENDING,
     cover: cover("Two Rivers"),
     donationCommitmentId: "ivy-street",
+    donationCommitment: getDonationCommitment("ivy-street"),
     purchase: PURCHASE_PLACEHOLDER,
     streaming: streamingLinks,
     verification: "unverified",

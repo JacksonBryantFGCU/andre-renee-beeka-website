@@ -15,8 +15,12 @@ import {
   aboutMeta,
   aboutPressSection,
 } from "@/data/about";
-import { artists, partnershipBiography, quotes } from "@/data/artists";
-import { aboutPressItems } from "@/data/press";
+import {
+  getArtists,
+  getFeaturedPressEntries,
+  getPartnershipBiography,
+  getQuotes,
+} from "@/content";
 
 export const metadata: Metadata = {
   // Absolute so the root layout's "— {site name}" template is not appended on
@@ -31,11 +35,18 @@ export const metadata: Metadata = {
  * Section order and tone follow the export: midnight blue hero → sleeve cream
  * biography → archive teal feature quote → sleeve cream press preview.
  *
- * Every biographical claim on this page is placeholder content. The unverified
- * markers carried in the data are rendered, not filtered out.
+ * Biographical content is CMS-sourced when available and falls back to
+ * placeholder copy otherwise; the unverified markers carried in the data are
+ * rendered, not filtered out, whichever source supplied them.
  */
-export default function AboutPage() {
-  const featureQuote = quotes[1];
+export default async function AboutPage() {
+  const [artists, partnershipBiography, quotes, pressItems] = await Promise.all([
+    getArtists(),
+    getPartnershipBiography(),
+    getQuotes(),
+    getFeaturedPressEntries(),
+  ]);
+  const featureQuote = quotes[1] ?? quotes[0];
 
   return (
     <>
@@ -133,7 +144,7 @@ export default function AboutPage() {
         </Meta>
 
         <div className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[34px]">
-          {aboutPressItems.map((item) => (
+          {pressItems.map((item) => (
             <StoryCard item={item} key={item.id} />
           ))}
         </div>

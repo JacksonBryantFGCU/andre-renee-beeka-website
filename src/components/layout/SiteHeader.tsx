@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
-import { primaryNav, siteSettings } from "@/data/site";
+import { primaryNav, siteSettings as placeholderSiteSettings } from "@/data/site";
+import type { SiteSettings } from "@/data/types";
 import { Container } from "./Container";
 import { MobileMenu } from "./MobileMenu";
 
 const SHOP_HREF = "/albums";
 
-function Wordmark({ preview }: { preview: boolean }) {
+function Wordmark({ preview, settings }: { preview: boolean; settings: SiteSettings }) {
   const content = (
     <>
       <span className="font-display text-[24px] leading-none text-cream md:text-[26px]">
-        {siteSettings.name}
+        {settings.name}
       </span>
       <span className="font-meta text-[15px] tracking-[0.13em] text-smoke uppercase">
-        {siteSettings.tagline}
+        {settings.tagline}
       </span>
     </>
   );
@@ -38,7 +39,14 @@ function Wordmark({ preview }: { preview: boolean }) {
  * so it can be shown as an example on the design-system page without creating a
  * second banner landmark.
  */
-export function SiteHeader({ preview = false }: { preview?: boolean }) {
+export function SiteHeader({
+  preview = false,
+  settings = placeholderSiteSettings,
+}: {
+  preview?: boolean;
+  /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
+  settings?: SiteSettings;
+}) {
   const Tag = preview ? "div" : "header";
 
   return (
@@ -49,7 +57,7 @@ export function SiteHeader({ preview = false }: { preview?: boolean }) {
       )}
     >
       <Container className="flex h-[var(--header-height)] items-center gap-[24px] md:gap-[36px]">
-        <Wordmark preview={preview} />
+        <Wordmark preview={preview} settings={settings} />
 
         <nav
           aria-label={preview ? "Primary navigation example" : "Primary"}
@@ -83,7 +91,7 @@ export function SiteHeader({ preview = false }: { preview?: boolean }) {
           <MobileMenu
             items={primaryNav}
             shopHref={SHOP_HREF}
-            siteName={siteSettings.name}
+            siteName={settings.name}
           />
         )}
       </Container>

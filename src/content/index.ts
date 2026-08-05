@@ -15,7 +15,7 @@
  */
 export { getSiteSettings } from "./site";
 export type { SiteContent } from "./site";
-export { getArtists } from "./artists";
+export { getArtists, getPartnershipBiography, getQuotes } from "./artists";
 export {
   getAlbumBySlug,
   getAlbums,

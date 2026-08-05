@@ -10,13 +10,17 @@ import type {
   PRESS_ENTRIES_QUERY_RESULT,
   PRESS_ENTRY_BY_SLUG_QUERY_RESULT,
 } from "@/sanity/types";
-import { fetchFromSanity, getSanityClient } from "./fetch";
+import { fetchFromSanity, getSanityClient, REVALIDATE_SECONDS } from "./fetch";
 import { normalizePressEntry } from "./normalize/press";
 
 export async function getPressEntries(): Promise<PressItem[]> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<PRESS_ENTRIES_QUERY_RESULT>(PRESS_ENTRIES_QUERY);
+    return client.fetch<PRESS_ENTRIES_QUERY_RESULT>(
+      PRESS_ENTRIES_QUERY,
+      {},
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (!sanity || sanity.length === 0) return placeholderPressItems;
@@ -27,7 +31,11 @@ export async function getPressEntries(): Promise<PressItem[]> {
 export async function getFeaturedPressEntries(): Promise<PressItem[]> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<FEATURED_PRESS_ENTRIES_QUERY_RESULT>(FEATURED_PRESS_ENTRIES_QUERY);
+    return client.fetch<FEATURED_PRESS_ENTRIES_QUERY_RESULT>(
+      FEATURED_PRESS_ENTRIES_QUERY,
+      {},
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (sanity && sanity.length > 0) return sanity.map(normalizePressEntry);
@@ -38,7 +46,11 @@ export async function getFeaturedPressEntries(): Promise<PressItem[]> {
 export async function getPressEntryBySlug(slug: string): Promise<PressItem | undefined> {
   const sanity = await fetchFromSanity(async () => {
     const client = await getSanityClient();
-    return client.fetch<PRESS_ENTRY_BY_SLUG_QUERY_RESULT>(PRESS_ENTRY_BY_SLUG_QUERY, { slug });
+    return client.fetch<PRESS_ENTRY_BY_SLUG_QUERY_RESULT>(
+      PRESS_ENTRY_BY_SLUG_QUERY,
+      { slug },
+      { next: { revalidate: REVALIDATE_SECONDS } },
+    );
   });
 
   if (sanity) return normalizePressEntry(sanity);

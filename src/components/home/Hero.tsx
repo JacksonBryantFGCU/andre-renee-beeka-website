@@ -68,6 +68,7 @@ export function Hero() {
             media={heroContent.media}
             priority
             ratio="4/5"
+            sizes="(max-width: 1000px) 100vw, 50vw"
           />
         </figure>
       </Container>

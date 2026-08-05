@@ -4,22 +4,19 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import {
-  collaborationDisclaimer,
-  collaborations,
-} from "@/data/collaborations";
+import { collaborationDisclaimer } from "@/data/collaborations";
 import { yearsPreviewContent } from "@/data/home";
+import type { Collaboration } from "@/data/types";
 
 /**
- * Six entries from the collaboration archive.
+ * Up to six entries from the collaboration archive.
  *
- * Every entry is unverified and must keep its "to be confirmed" label. The
- * status is carried in text, never by colour alone, and the disclaimer below
- * the grid is not optional.
+ * Every entry is unverified and must keep its "to be confirmed" label
+ * (never inferred from era/name/image) regardless of source. The status is
+ * carried in text, never by colour alone, and the disclaimer below the grid
+ * is not optional.
  */
-export function AcrossTheYearsPreview() {
-  const entries = collaborations.slice(0, 6);
-
+export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] }) {
   return (
     <Section spacing="lg" tone="teal">
       <div className="flex flex-wrap items-end justify-between gap-[24px] border-b border-signal-teal/45 pb-[22px]">
@@ -50,9 +47,11 @@ export function AcrossTheYearsPreview() {
             <p className="mt-[8px] font-display text-[30px] leading-[1.06] md:text-[38px]">
               {entry.name}
             </p>
-            <Meta className="mt-[8px] block text-smoke" size="sm">
-              Relationship to be confirmed
-            </Meta>
+            {entry.verification === "verified" ? null : (
+              <Meta className="mt-[8px] block text-smoke" size="sm">
+                Relationship to be confirmed
+              </Meta>
+            )}
           </li>
         ))}
       </ul>

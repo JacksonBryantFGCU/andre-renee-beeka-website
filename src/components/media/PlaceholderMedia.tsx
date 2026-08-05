@@ -52,14 +52,25 @@ interface PlaceholderMediaProps {
   captionPlacement?: CaptionPlacement;
   /** Marks real photography as above-the-fold for next/image. Ignored for placeholders. */
   priority?: boolean;
+  /**
+   * `sizes` for the underlying next/image, so each layout context (hero,
+   * album cover, gallery tile, press card, portrait, related-album thumb)
+   * requests an appropriately sized asset instead of one generic guess.
+   * Defaults to the original three-column assumption for call sites that
+   * don't specify one.
+   */
+  sizes?: string;
   className?: string;
 }
+
+const DEFAULT_SIZES = "(max-width: 760px) 100vw, (max-width: 1000px) 50vw, 33vw";
 
 export function PlaceholderMedia({
   media,
   ratio,
   captionPlacement = "none",
   priority = false,
+  sizes = DEFAULT_SIZES,
   className,
 }: PlaceholderMediaProps) {
   const appliedRatio = ratio ?? media.ratio;
@@ -81,7 +92,7 @@ export function PlaceholderMedia({
           className="object-cover"
           fill
           priority={priority}
-          sizes="(max-width: 760px) 100vw, (max-width: 1000px) 50vw, 33vw"
+          sizes={sizes}
           src={media.src}
         />
       ) : (

@@ -4,7 +4,8 @@ import { Container } from "@/components/layout/Container";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
-import { galleryCollections, galleryIntro, galleryMeta } from "@/data/gallery";
+import { getGalleryCollections } from "@/content";
+import { galleryIntro, galleryMeta } from "@/data/gallery";
 
 export const metadata: Metadata = {
   // Absolute so the root layout's "— {site name}" template is not appended on
@@ -18,8 +19,16 @@ export const metadata: Metadata = {
  *
  * The whole page sits on Amplifier Black. Only the category selector, the grid,
  * and the viewer are interactive, so they are the only client code here.
+ *
+ * `getGalleryCollections` already groups by category in the fixed display
+ * order (Performance, Studio, Archive, Portraits, Behind the Scenes,
+ * Community, Album Artwork), omits categories with no usable items, and
+ * falls back to the placeholder collections wholesale when Sanity is
+ * unconfigured or empty — see `src/content/normalize/gallery.ts`.
  */
-export default function GalleryPage() {
+export default async function GalleryPage() {
+  const collections = await getGalleryCollections();
+
   return (
     <div className="bg-amp-black text-cream">
       <Container className="pt-[64px] pb-[40px]">
@@ -32,7 +41,7 @@ export default function GalleryPage() {
         </Text>
       </Container>
 
-      <GalleryBrowser collections={galleryCollections} />
+      <GalleryBrowser collections={collections} />
     </div>
   );
 }

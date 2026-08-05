@@ -7,27 +7,53 @@ import { Hero } from "@/components/home/Hero";
 import { Partnership } from "@/components/home/Partnership";
 import { PressPreview } from "@/components/home/PressPreview";
 import { StayConnected } from "@/components/home/StayConnected";
-import { siteSettings } from "@/data/site";
+import {
+  getFeaturedAlbum,
+  getFeaturedCollaborations,
+  getFeaturedGalleryImages,
+  getFeaturedPressEntries,
+  getQuotes,
+  getSiteSettings,
+} from "@/content";
 
-export const metadata: Metadata = {
-  title: siteSettings.tagline,
-  description: siteSettings.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getSiteSettings();
+
+  return {
+    title: settings.tagline,
+    description: settings.description,
+  };
+}
 
 /**
  * Homepage. Section order and tonal rhythm follow the approved v3 export:
  * blue → cream → black → cream → teal → black → cream → blue.
+ *
+ * The hero's headline/lede/stats and the partnership section's short blurb
+ * are editorial marketing copy with no matching CMS field (the schema models
+ * artist biography paragraphs, not a homepage tagline) — they stay as
+ * placeholder content. Everything else below fetches through `@/content`,
+ * which falls back to the same placeholder data whenever Sanity is
+ * unconfigured, empty, or a section doesn't have enough usable content.
  */
-export default function HomePage() {
+export default async function HomePage() {
+  const [album, quotes, collaborations, galleryImages, pressItems] = await Promise.all([
+    getFeaturedAlbum(),
+    getQuotes(),
+    getFeaturedCollaborations(),
+    getFeaturedGalleryImages(),
+    getFeaturedPressEntries(),
+  ]);
+
   return (
     <>
       <Hero />
-      <FeaturedRelease />
-      <AudioPreviews />
-      <Partnership />
-      <AcrossTheYearsPreview />
-      <ContactSheet />
-      <PressPreview />
+      <FeaturedRelease album={album} />
+      <AudioPreviews album={album} />
+      <Partnership quote={quotes[0]} />
+      <AcrossTheYearsPreview entries={collaborations.slice(0, 6)} />
+      <ContactSheet images={galleryImages} />
+      <PressPreview items={pressItems} />
       <StayConnected />
     </>
   );

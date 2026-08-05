@@ -4,7 +4,7 @@ import "./globals.css";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
-import { siteSettings } from "@/data/site";
+import { getSiteSettings } from "@/content";
 
 /** Display only — headlines, album titles, pull quotes, prices. Weight 400. */
 const instrumentSerif = Instrument_Serif({
@@ -31,19 +31,31 @@ const barlowCondensed = Barlow_Condensed({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${siteSettings.name} — ${siteSettings.tagline}`,
-    template: `%s — ${siteSettings.name}`,
-  },
-  description: siteSettings.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Falls back to the placeholder settings whenever Sanity is unconfigured,
+  // empty, or unreachable — see getSiteSettings/normalizeSiteSettings.
+  const { settings } = await getSiteSettings();
 
-export default function RootLayout({
+  return {
+    title: {
+      default: `${settings.name} — ${settings.tagline}`,
+      template: `%s — ${settings.name}`,
+    },
+    description: settings.description,
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Fetched once here (not separately in SiteHeader/SiteFooter) so both
+  // consume the same settings object in a single request per render, and so
+  // this stays the one narrowly-scoped place doing a CMS read above the page
+  // level rather than forcing every route to opt into it individually.
+  const site = await getSiteSettings();
+
   return (
     <html
       className={`${instrumentSerif.variable} ${archivo.variable} ${barlowCondensed.variable} h-full`}
@@ -51,11 +63,14 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <SkipLink />
-        <SiteHeader />
+        <SiteHeader settings={site.settings} />
         <main className="flex-1" id="main-content">
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter
+          settings={site.settings}
+          socialLinks={site.socialLinks}
+        />
       </body>
     </html>
   );

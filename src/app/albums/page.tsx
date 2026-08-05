@@ -5,15 +5,21 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { albums, catalogIntro } from "@/data/albums";
-import { siteSettings } from "@/data/site";
+import { getAlbums, getSiteSettings } from "@/content";
+import { catalogIntro } from "@/data/albums";
 
-export const metadata: Metadata = {
-  title: "Music",
-  description: `The complete catalogue of releases by ${siteSettings.name}, sold directly by the artists.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getSiteSettings();
 
-export default function AlbumsPage() {
+  return {
+    title: "Music",
+    description: `The complete catalogue of releases by ${settings.name}, sold directly by the artists.`,
+  };
+}
+
+export default async function AlbumsPage() {
+  const albums = await getAlbums();
+
   return (
     <>
       <Section spacing="sm" tone="black">

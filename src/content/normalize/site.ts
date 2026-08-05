@@ -14,8 +14,11 @@ export function normalizeSiteSettings(
   if (!sanity) return fallback;
 
   return {
-    name: sanity.artistName || sanity.siteTitle || fallback.name,
-    tagline: fallback.tagline,
+    // The wordmark fields are the header/footer logotype's two lines; the
+    // artist name/site title are the "full name" used in copy and <title>.
+    // The wordmark is the more specific field, so it wins when present.
+    name: sanity.wordmarkPrimary || sanity.artistName || sanity.siteTitle || fallback.name,
+    tagline: sanity.wordmarkSecondary || fallback.tagline,
     description: sanity.siteDescription || fallback.description,
     legalNotice: sanity.footerStatement || fallback.legalNotice,
     copyright: sanity.copyrightText || fallback.copyright,
@@ -45,4 +48,22 @@ export function normalizeStreamingLinks(
 ): StreamingLink[] {
   const links = sanity?.streamingLinks?.map(toLink).filter((l): l is StreamingLink => l !== null);
   return links && links.length > 0 ? links : fallback;
+}
+
+// Deliberately simple — good enough to reject obvious junk without pulling in
+// a validation dependency for one field.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Only returns a contact email when it is present and passes a basic shape
+ * check. `siteSettings` is a Studio-only singleton with no per-field
+ * verification workflow, so there is no "verified" flag to check here — an
+ * editor-entered value is trusted once it looks like a real address. An
+ * invalid or missing value falls back to `null`, which callers must render as
+ * "no email published" rather than a broken `mailto:` link.
+ */
+export function normalizeContactEmail(sanity: SITE_SETTINGS_QUERY_RESULT | null): string | null {
+  const email = sanity?.contactEmail?.trim();
+  if (!email || !EMAIL_PATTERN.test(email)) return null;
+  return email;
 }

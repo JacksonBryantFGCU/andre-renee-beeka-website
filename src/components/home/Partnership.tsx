@@ -5,12 +5,18 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { PullQuote } from "@/components/ui/PullQuote";
 import { Text } from "@/components/ui/Text";
-import { quotes } from "@/data/artists";
+import { quotes as placeholderQuotes } from "@/data/artists";
 import { partnershipContent } from "@/data/home";
+import type { Quote } from "@/data/types";
 
-export function Partnership() {
+/**
+ * The two media frames and the marketing blurb (`partnershipContent`) have no
+ * matching CMS field — the schema models artist biography paragraphs and a
+ * portrait per profile, not a homepage teaser image pair — so they stay
+ * placeholder content. Only the pull quote is CMS-sourced.
+ */
+export function Partnership({ quote = placeholderQuotes[0] }: { quote?: Quote }) {
   const [first, second] = partnershipContent.media;
-  const quote = quotes[0];
 
   return (
     <Section spacing="xl" tone="sleeve">

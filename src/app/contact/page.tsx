@@ -6,22 +6,24 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
+import { getAlbums, getSiteSettings } from "@/content";
 import {
   contactFormContent,
   contactIntro,
   contactMeta,
   musicWithPurpose,
-  supportTiles,
+  supportTiles as placeholderSupportTiles,
 } from "@/data/contact";
-import { donationCommitments } from "@/data/donations";
 
-export const metadata: Metadata = {
-  // Absolute so the root layout's "— {site name}" template is not appended on
-  // top of the name already in this title.
-  title: { absolute: contactMeta.title },
-  // No organization name appears here: every commitment is still unapproved.
-  description: contactMeta.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    // Absolute so the root layout's "— {site name}" template is not appended
+    // on top of the name already in this title.
+    title: { absolute: contactMeta.title },
+    // No organization name appears here: every commitment is still unapproved.
+    description: contactMeta.description,
+  };
+}
 
 const chip =
   "inline-block border border-sand px-[16px] py-[11px] font-meta text-[17px] " +
@@ -30,11 +32,30 @@ const chip =
 /**
  * /contact — the approved v3 "Support & contact" page.
  *
- * Nothing on this page publishes an address or URL that has not been supplied:
- * streaming destinations render as inert labels, no email address is printed,
- * and no show dates are claimed. The form is a prototype (see ContactForm).
+ * Streaming destinations and the donation-commitment list are CMS-sourced
+ * (site settings' streaming links; each album's own donation commitment).
+ * A contact email only ever renders as a real `mailto:` link when the
+ * settings singleton supplies one that looks valid — see
+ * `normalizeContactEmail`. There is otherwise still no address printed and
+ * no show dates claimed. The form itself stays a pure client-side prototype
+ * (see ContactForm) — no server action, API route, or delivery of any kind.
  */
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [{ streamingLinks, contactEmail, contactLabel, shippingSummary }, albums] = await Promise.all([
+    getSiteSettings(),
+    getAlbums(),
+  ]);
+
+  const donationCommitments = albums
+    .map((album) => album.donationCommitment)
+    .filter((commitment): commitment is NonNullable<typeof commitment> => Boolean(commitment));
+
+  const supportTiles = placeholderSupportTiles.map((tile) => {
+    if (tile.id === "listen") return { ...tile, links: streamingLinks.slice(0, 2) };
+    if (tile.id === "buy" && shippingSummary) return { ...tile, body: shippingSummary };
+    return tile;
+  });
+
   return (
     <>
       <Section spacing="sm" tone="black">
@@ -44,6 +65,14 @@ export default function ContactPage() {
         <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
           {contactIntro.body}
         </Text>
+        {contactEmail ? (
+          <Meta className="mt-[16px] block text-smoke" size="sm">
+            {contactLabel ?? "General & press inquiries"}:{" "}
+            <a className="text-cream underline underline-offset-[3px]" href={`mailto:${contactEmail}`}>
+              {contactEmail}
+            </a>
+          </Meta>
+        ) : null}
       </Section>
 
       <Section spacing="md" tone="sleeve">

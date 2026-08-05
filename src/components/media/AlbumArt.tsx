@@ -17,6 +17,7 @@ export function AlbumArt({
   overlay,
   className,
   imageClassName,
+  sizes,
 }: {
   cover: MediaAsset;
   /** Note printed beneath the artwork, e.g. the ratio reminder. */
@@ -26,6 +27,8 @@ export function AlbumArt({
   className?: string;
   /** Applied to the artwork frame itself, e.g. a hover transform. */
   imageClassName?: string;
+  /** next/image `sizes` — defaults to PlaceholderMedia's generic guess when omitted. */
+  sizes?: string;
 }) {
   return (
     <figure className={cn("m-0", className)}>
@@ -35,6 +38,7 @@ export function AlbumArt({
           media={cover}
           priority={priority}
           ratio="4/5"
+          sizes={sizes}
         />
         {overlay}
       </div>
