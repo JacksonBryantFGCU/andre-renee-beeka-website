@@ -1,26 +1,135 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ---------------------------------------------------------------------------
+   Electric Soul Archive — design tokens
+   Source of truth: design-reference/Beeka Site v3.dc.html
+   Superseded files (Beeka Site.dc.html, v2, v2-print) are intentionally ignored.
+--------------------------------------------------------------------------- */
+
+@theme {
+  /* Breakpoints — the design uses exactly two, at 760px and 1000px.
+     Every other default breakpoint is cleared so it cannot be used by accident. */
+  --breakpoint-*: initial;
+  --breakpoint-md: 760px;
+  --breakpoint-lg: 1000px;
+
+  /* Approved palette */
+  --color-amp-black: #151515;
+  --color-sleeve: #f1e6d2;
+  --color-stage-blue: #183a5a;
+  --color-denim: #28658a;
+  --color-archive-teal: #1b4b4e;
+  --color-signal-teal: #7fbebb;
+  --color-cream: #f5edde;
+  --color-ink: #191817;
+  --color-smoke: #9c9991;
+  --color-graphite: #5f5b56;
+  --color-sand: #d2c3ab;
+
+  /* Supporting values the export genuinely uses */
+  --color-cream-dim: #e4dac6; /* body copy on blue / teal fields */
+  --color-cream-mute: #d9c9ae; /* de-emphasised inline note on blue */
+  --color-ink-soft: #2c2a27; /* body copy on sleeve cream */
+  --color-hairline: #2c2c2c; /* header + footer rules on black */
+  --color-outline-dark: #4a4a4a; /* chip + mobile-menu borders on black */
+  --color-denim-deep: #1d4c69; /* link hover on light */
+  --color-signal-teal-hover: #a5d3d0; /* play control hover */
+  --color-disabled-bg: #c6d2da;
+  --color-disabled-fg: #6e7c85;
+  --color-loading-bg: #9fb4c4;
+  --color-form-error: #f5d6c2;
+
+  /* Photographic placeholder treatments */
+  --color-frame: #1e1e1e;
+  --color-frame-bw: #252525;
+  --color-frame-stage: #20404f;
+  --color-frame-archive: #2a3a38;
+  --color-frame-key: #a9c5ce;
+
+  /* Typefaces — loaded through next/font in src/app/layout.tsx */
+  --font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-body: var(--font-archivo), system-ui, -apple-system, sans-serif;
+  --font-meta: var(--font-barlow-condensed), "Arial Narrow", system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, -apple-system, sans-serif;
+
+  /* Container widths used by the design */
+  --container-site: 1240px;
+  --container-order: 1060px;
+  --container-quote: 1000px;
+  --container-narrow: 900px;
+  --container-tight: 880px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
+  /* The site has a fixed identity: it never follows the OS colour scheme. */
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: only light;
+
+    /* Height of the sticky header. Sticky children offset from this variable
+       rather than repeating the number. */
+    --header-height: 78px;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-sleeve);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-denim);
+    outline-offset: 2px;
+  }
+
+  /* The design contains no scroll, reveal, or entrance animation.
+     Only short colour and transform transitions, which are disabled here. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Placeholder media frames. Pure CSS — no remote images, no binary assets. */
+  .pm-frame {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-frame);
+  }
+
+  /* Diagonal hairline weave shared by every placeholder frame. */
+  .pm-hatch::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgba(245, 237, 222, 0.055) 0 2px,
+      transparent 2px 9px
+    );
+  }
+
+  /* Scanline overlay used only by the archival treatment. */
+  .pm-scan::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.16;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.5) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 4px);
+  }
 }
