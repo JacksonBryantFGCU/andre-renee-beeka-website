@@ -38,6 +38,28 @@ export function toggleTrackSelection(
     : [...selectedIds, trackId];
 }
 
+/**
+ * The complete body the browser sends to `POST /api/checkout/tracks`.
+ *
+ * Defined here, in one place, so "the browser submits an album slug and track
+ * IDs and nothing else" is a property that can be asserted rather than an
+ * object literal buried in a click handler. There is deliberately no field
+ * for a price, a total, a currency, a Stripe identifier, a quantity, or a
+ * redirect: the server rejects a body carrying any of those outright, and
+ * resolves all of them from published content instead.
+ */
+export interface TrackCheckoutRequestPayload {
+  albumSlug: string;
+  selectedTrackIds: string[];
+}
+
+export function buildTrackCheckoutPayload(
+  albumSlug: string,
+  selectedIds: readonly string[],
+): TrackCheckoutRequestPayload {
+  return { albumSlug, selectedTrackIds: [...selectedIds] };
+}
+
 export interface SelectionSummary {
   count: number;
   /** Integer minor units, or `null` when no trustworthy total can be shown. */

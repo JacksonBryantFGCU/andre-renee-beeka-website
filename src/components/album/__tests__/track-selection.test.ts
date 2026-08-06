@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicTrackCommerce } from "@/commerce/track-types";
 import type { Track } from "@/data/types";
 import {
+  buildTrackCheckoutPayload,
   isSelectableTrack,
   summarizeSelection,
   toggleTrackSelection,
@@ -87,6 +88,52 @@ describe("toggleTrackSelection", () => {
     const reordered = [sellable("c"), sellable("b"), sellable("a")];
     expect(summarizeSelection(reordered, ids).count).toBe(1);
     expect(reordered.filter((t) => ids.includes(t.id)).map((t) => t.id)).toEqual(["b"]);
+  });
+});
+
+describe("buildTrackCheckoutPayload", () => {
+  it("sends one selected track", () => {
+    expect(buildTrackCheckoutPayload("the-long-room", ["t01"])).toEqual({
+      albumSlug: "the-long-room",
+      selectedTrackIds: ["t01"],
+    });
+  });
+
+  it("sends several selected tracks", () => {
+    expect(buildTrackCheckoutPayload("the-long-room", ["t01", "t02"])).toEqual({
+      albumSlug: "the-long-room",
+      selectedTrackIds: ["t01", "t02"],
+    });
+  });
+
+  it("sends the album slug and track ids and nothing else", () => {
+    const payload = buildTrackCheckoutPayload("the-long-room", ["t01"]);
+    expect(Object.keys(payload).sort()).toEqual(["albumSlug", "selectedTrackIds"]);
+  });
+
+  it("carries no price, total, currency, Stripe identifier, quantity, or redirect", () => {
+    const serialized = JSON.stringify(buildTrackCheckoutPayload("the-long-room", ["t01", "t02"]));
+
+    for (const forbidden of [
+      "price",
+      "prod_",
+      "amount",
+      "total",
+      "currency",
+      "quantity",
+      "http",
+      "albums/",
+      ".flac",
+    ]) {
+      expect(serialized).not.toContain(forbidden);
+    }
+  });
+
+  it("copies the ids so later selection changes cannot mutate a sent body", () => {
+    const ids = ["t01"];
+    const payload = buildTrackCheckoutPayload("the-long-room", ids);
+    ids.push("t02");
+    expect(payload.selectedTrackIds).toEqual(["t01"]);
   });
 });
 

@@ -1470,6 +1470,199 @@ files are enough.
 Generated or borrowed audio is git-ignored (`/test-audio/`); real artist
 audio must never be committed.
 
+### Phase 11B: single and multi-track Checkout
+
+Phase 11B. Selecting tracks now creates a real Stripe **test-mode** Checkout
+Session. Payment works; **delivery does not** — per-track downloads are Phase
+11C, and nothing in this phase presigns an R2 URL or exposes a download
+control.
+
+#### Flow
+
+```
+Album page → Select Individual Tracks
+  → browser POSTs { albumSlug, selectedTrackIds } only
+  → server checks origin, body size, rate limit, and request shape
+  → resolveTrustedTrackSelection() resolves the selection from published content
+  → every selected track's Stripe Price is retrieved and verified
+  → one Checkout Session is created with one line item per track
+  → Stripe-hosted Checkout shows the selected tracks
+  → success → /purchase/success?session_id=…
+  → server re-verifies the finalized Session and every line item
+  → success page lists the purchased tracks — no download yet
+```
+
+#### Request contract
+
+`POST /api/checkout/tracks` accepts exactly:
+
+```json
+{ "albumSlug": "the-long-room", "selectedTrackIds": ["t01", "t02"] }
+```
+
+A dedicated route rather than a widened `/api/checkout`: the full-album
+contract's strictness is load-bearing, and two small strict schemas are safer
+than one permissive union. The album route is unchanged by this phase.
+
+The schema is `.strict()`, so a body carrying `unitAmount`, `total`,
+`currency`, `stripePriceId`, `stripeProductId`, `r2ObjectKey`,
+`downloadFilename`, `contentType`, `quantity`, `successUrl`, `cancelUrl`, or
+`mode` is **rejected**, not ignored. Duplicate IDs are rejected rather than
+de-duplicated — a request to buy the same track twice is a bug, and quietly
+buying something different would be worse than refusing.
+
+Also enforced: `application/json`, the existing 4 KB body ceiling, the
+canonical-origin check, and the same `CHECKOUT_RATE_LIMIT` bucket the album
+route uses (switching purchase kind must not grant a second allowance).
+
+| Status | Meaning |
+| --- | --- |
+| 400 | Invalid request shape, JSON, or content type |
+| 403 | Origin not allowed |
+| 404 | Album or a selected track not found |
+| 409 | Selection not sellable (not ready, mixed currency, unsafe total) |
+| 413 | Body too large |
+| 429 | Rate limited |
+| 502 | Stripe failure or a Price that disagrees with trusted content |
+| 503 | Stripe or the CMS unavailable |
+
+#### Same-album boundary
+
+A Session contains tracks from exactly one album. There is no cross-album
+cart, no persistent cart, and no Session mixing the full-album Price with
+track Prices — album and tracks stay mutually exclusive purchase modes.
+
+#### Trusted server selection
+
+The route never queries Sanity directly. `resolveTrustedTrackSelection`
+remains authoritative for track titles, amounts, currency, Stripe Price and
+Product IDs, and eligibility. The client's display order is ignored: line
+items follow the **album's** track order, and the total is summed server-side
+in integer minor units.
+
+Every selected Price is then retrieved from Stripe and checked for existence,
+active status, mode match, one-time (non-recurring) type, currency, unit
+amount, and — when configured — Product. Any failure fails the **whole**
+Checkout: a track is never silently dropped from a purchase. Two tracks
+pointing at the same Stripe Price is rejected outright rather than merged,
+since that always means a copy-pasted Price ID in content.
+
+#### Multi-line Session
+
+One line item per track, `quantity: 1`, not adjustable. Shipping, tax
+automation, promotion codes, subscriptions, and invoice creation are all left
+off. Customer email is collected by Stripe's hosted page.
+
+Metadata carries only `purchaseKind=tracks`, `albumSlug`,
+`commerceSchemaVersion`, `trackCount`, `trackIdsComplete`, and — while the
+joined list fits Stripe's 500-character per-value limit — `trackIds`. Never an
+R2 object key, private filename, content type, file size, expected total, or
+secret. **Finalized line items retrieved from Stripe, not this metadata, are
+authoritative for what was bought.**
+
+#### Idempotency
+
+The key is `checkout:tracks:<clientKey>:<albumSlug>:<sorted track ids>:<10s
+bucket>`. Sorting means selecting the same tracks in a different click order
+produces the same key, so a double submission collapses; the time bucket
+means a genuine later purchase still creates a fresh Session. The purchase
+kind is in the key so a track purchase can never collide with an album
+purchase of the same album. The browser never supplies a key.
+
+#### Cancellation
+
+Cancelling returns to `/albums/<slug>?checkout=tracks-cancelled`, which shows
+a track-specific notice distinct from the full-album one, and reopens the
+panel in track mode.
+
+**Known V1 limitation:** the selection is **not** restored after
+cancellation. It was never persisted — no `localStorage`, no cookie, no
+server state — so returning from Stripe presents an empty selection and the
+customer re-picks their tracks. Restoring it would mean persisting a cart,
+which V1 deliberately does not do.
+
+#### Session verification
+
+`verifyTrackCheckoutSession` re-reads the Session from Stripe and requires: a
+shape-valid ID, test mode, `mode=payment`, `purchaseKind=tracks`, an album
+slug, a metadata track count matching the line items, at least one and at most
+25 line items, `quantity: 1` on each, no recurring Price, no duplicate Price,
+one currency, and Stripe's own subtotal/total accounting for the line items.
+It returns a sanitized result — purchased track ID, title, number, amount, and
+currency — and never a Stripe Price ID, an R2 key, a private filename, raw
+metadata, the customer's email, or any part of the Session. It authorizes
+nothing.
+
+#### Historical Price policy for tracks
+
+The full-album policy trusts a paid Session on its own authority for what it
+charged. Tracks need one thing more: each line item must be **attributed** to
+a track, and that runs through the Price ID.
+
+The content model stores exactly one Price ID per track, with **no history
+array**. So when a track's Price is replaced, the old Price ID stops matching
+anything in current content. This is a real limitation, not a solved problem.
+The bounded approach, in order:
+
+1. **Current mapping** — the line item's Price matches a track's configured
+   Price. The normal case.
+2. **Positional fallback** — an unknown Price is recovered by aligning the
+   line-item order with the Session's `trackIds` metadata. Both were written
+   by this server at creation time, in album order, and Stripe preserves
+   line-item order. Used only when the metadata is complete and its length
+   matches the line-item count exactly. Such tracks are flagged
+   `historicalPrice`.
+3. **Refusal** — anything else returns `unknownPrice`. An old Price with no
+   trustworthy path back to a track is never guessed at.
+
+Consequence worth stating plainly: a Session whose metadata had to omit an
+oversized ID list, or one created before this phase, cannot be itemized after
+a Price change. It verifies as a legitimate payment but reports that it
+cannot be broken down, rather than inventing a track name. Amounts shown are
+always what Stripe actually charged, never the current price.
+
+#### Webhook compatibility
+
+`checkout.session.completed`, `.async_payment_succeeded`, and
+`.async_payment_failed` are handled for both purchase kinds. The event's
+metadata selects **which verifier runs and nothing more** — each verifier
+independently re-reads the purchase kind from the Session it retrieves from
+Stripe with our secret key, so a forged `purchaseKind` can only cause the
+wrong verifier to be tried, which returns a safe permanent mismatch rather
+than authorizing anything. Signature verification is unchanged. A failed
+async payment is never verified for fulfillment. Duplicate deliveries remain
+harmless: no presigning, no download, no local mutation, no database.
+
+#### Manual Stripe test workflow
+
+1. `pnpm dev`, and in another terminal
+   `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
+2. Open the album, switch to **Select Individual Tracks**, pick a track.
+3. Complete Checkout with test card `4242 4242 4242 4242`, any future expiry
+   and CVC.
+4. Confirm the success page lists the track and states that downloads are not
+   connected.
+5. Repeat with two tracks and confirm two line items and the combined total.
+6. Cancel one attempt and confirm the track-specific notice.
+7. Confirm the Stripe Dashboard shows the payments in **test mode** only.
+
+### Phase 11B boundaries
+
+Built: request contract, route, trusted selection, per-Price verification,
+multi-line Sessions, idempotency, activated selection UI, cancel flow, the
+track Session verifier, success-page itemization, webhook compatibility,
+diagnostics, and tests.
+
+Not built, on purpose — all of it is Phase 11C:
+
+- Per-track download buttons and presigned R2 URLs
+- A track fulfillment authorization endpoint
+- Webhook-driven file delivery
+
+And still deliberately absent: live payments, customer accounts, a persistent
+or cross-album cart, an order database, email recovery, bundle discounts, and
+automatic substitution of the album Price.
+
 ### Phase 11A boundaries
 
 Built: content model, stable identity, public/private contracts, readiness
@@ -2331,10 +2524,11 @@ Not implemented, and explicitly out of scope for the current phase:
 - Customer accounts, account-based purchase history, and a durable order
   database — Phase 7D's entitlement model is the paid Stripe Session itself,
   not a database row (see "V1 Session-based entitlement model" above)
-- Individual-track **payment and fulfillment** — Phase 11A built the content
-  model, trusted resolvers, and selection UI only (see [Phase 11A
-  boundaries](#phase-11a-boundaries)); the multi-line Checkout Session
-  (11B) and per-track presigned downloads (11C) are not implemented
+- Individual-track **download fulfillment** — Phase 11B connected multi-line
+  track Checkout in test mode (see [Phase 11B
+  boundaries](#phase-11b-boundaries)), but per-track presigned downloads and
+  the track fulfillment endpoint (11C) are not implemented, so a paid track
+  purchase currently delivers no file
 - A cross-album cart, a persistent cart, or a cart page of any kind
 - Commerce email of any kind, including resend-download and receipt emails
   (the Resend integration added in Phase 9 serves the contact form only)

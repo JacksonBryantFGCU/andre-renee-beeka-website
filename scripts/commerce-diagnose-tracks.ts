@@ -27,10 +27,15 @@ import { getCommerceConfigStatus } from "../src/commerce/env";
 import { findDuplicateTrackIds, resolveTrackCommerceReadiness } from "../src/commerce/track-readiness";
 import type { RawSanityTrackCommerce } from "../src/commerce/track-sanity-mapping";
 import { mapSanityTrackToTrustedCommerce } from "../src/commerce/track-sanity-mapping";
+import { MAX_TRACK_SELECTION } from "../src/commerce/track-validation";
+import type { StripePriceRef } from "../src/commerce/types";
 import { maskObjectKey } from "../src/commerce/validation";
 import { isSanityConfigured } from "../src/sanity/lib/env-check";
 
 const TAG = "[commerce:diagnose-tracks]";
+
+/** The one currency track commerce supports today. Mirrors `isValidCurrency`. */
+const SUPPORTED_TRACK_CURRENCY = "usd";
 /**
  * The bare word `connect`, not `--connect`: the Sanity CLI that runs this
  * script rejects unknown `--flags` before the script starts but forwards bare
@@ -74,6 +79,8 @@ interface ProbeTarget {
   objectKey: string;
   contentType: string;
   approxFileSizeBytes?: number;
+  /** Trusted Price reference, verified read-only against Stripe in connect mode. */
+  price?: StripePriceRef;
 }
 
 async function runConfigReport(): Promise<ProbeTarget[]> {
@@ -139,6 +146,7 @@ async function runConfigReport(): Promise<ProbeTarget[]> {
           objectKey: track.audio.objectKey,
           contentType: track.audio.contentType,
           approxFileSizeBytes: track.audio.approxFileSizeBytes,
+          price: track.price,
         });
       }
     }
@@ -146,6 +154,20 @@ async function runConfigReport(): Promise<ProbeTarget[]> {
 
   console.log("");
   console.log(`${TAG} tracksOfferedIndividually=${enabledCount} tracksTestReady=${readyCount}`);
+
+  // Phase 11B capability summary. Deliberately states what is NOT connected
+  // as plainly as what is — a diagnostic that only lists green checks invites
+  // the reader to assume the rest works.
+  console.log(
+    [
+      `${TAG} trackCheckoutRoute=POST /api/checkout/tracks`,
+      `maxSelectableTracks=${MAX_TRACK_SELECTION}`,
+      `supportedCurrency=${SUPPORTED_TRACK_CURRENCY}`,
+      `sameAlbumOnly=true`,
+      `trackDownloadFulfillment=notConnected`,
+    ].join(" "),
+  );
+
   return probeTargets;
 }
 
@@ -156,6 +178,25 @@ async function runConnectivityProbes(targets: readonly ProbeTarget[]) {
   if (targets.length === 0) {
     console.log(`${TAG} no test-ready track to probe.`);
     return;
+  }
+
+  // Stripe: read-only Price retrieval and comparison against trusted content.
+  // Creates nothing, and never prints a Price ID — only whether it verified.
+  const { verifyTrustedStripePrice } = await import("../src/commerce/checkout-session-core");
+  const { getStripeClient } = await import("../src/commerce/stripe-client");
+
+  try {
+    const stripe = getStripeClient();
+    for (const target of targets.slice(0, MAX_PROBES)) {
+      if (!target.price) continue;
+      const verification = await verifyTrustedStripePrice(stripe, target.price);
+      console.log(
+        `${TAG} album=${target.albumSlug} track=${target.trackId} stripePriceVerified=${verification.ok}` +
+          (verification.ok ? "" : ` detail=${"detail" in verification ? verification.detail : verification.reason}`),
+      );
+    }
+  } catch (error) {
+    console.log(`${TAG} stripe: Price verification unavailable (${(error as Error).message})`);
   }
 
   const { probeR2ObjectExists } = await import("../src/commerce/r2-client");

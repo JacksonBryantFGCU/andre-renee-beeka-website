@@ -33,11 +33,21 @@ type PurchaseMode = "album" | "tracks";
 export function PurchasePanel({
   album,
   cancelled = false,
+  tracksCancelled = false,
   className,
 }: {
   album: Album;
-  /** Whether the browser just returned from a cancelled Checkout attempt. */
+  /** Whether the browser just returned from a cancelled full-album Checkout attempt. */
   cancelled?: boolean;
+  /**
+   * Whether the browser just returned from a cancelled TRACK Checkout
+   * attempt. Kept distinct from `cancelled` so a customer who abandoned a
+   * two-track purchase is not shown full-album copy.
+   *
+   * The selection itself is not restored — see the README note on selection
+   * reset after cancellation.
+   */
+  tracksCancelled?: boolean;
   className?: string;
 }) {
   const [formatId, setFormatId] = useState<AlbumFormat["id"] | undefined>(
@@ -45,7 +55,10 @@ export function PurchasePanel({
   );
   const [quantity, setQuantity] = useState(1);
   const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "pending" | "error">("idle");
-  const [mode, setMode] = useState<PurchaseMode>("album");
+  // Returning from a cancelled track Checkout opens in track mode, so the
+  // cancellation notice is where the customer left off rather than behind a
+  // mode switch they have to find.
+  const [mode, setMode] = useState<PurchaseMode>(tracksCancelled ? "tracks" : "album");
 
   // The selection hook is always mounted so its album-change reset runs, but
   // the mode switch only appears when there is something to select.
@@ -160,11 +173,20 @@ export function PurchasePanel({
       ) : null}
 
       {trackMode ? (
-        <TrackSelector
-          className="mt-[20px]"
-          selection={trackSelection}
-          tracks={album.tracks}
-        />
+        <>
+          {tracksCancelled ? (
+            <p aria-live="polite" className="mt-[16px] text-[16px] text-graphite" role="status">
+              Track checkout was cancelled — no payment was completed. Select the tracks you want
+              and try again.
+            </p>
+          ) : null}
+          <TrackSelector
+            albumSlug={album.slug}
+            className="mt-[20px]"
+            selection={trackSelection}
+            tracks={album.tracks}
+          />
+        </>
       ) : (
         <>
           {purchasable && album.formats.length > 0 ? (

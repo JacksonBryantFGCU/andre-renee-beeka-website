@@ -264,6 +264,44 @@ export async function resolveTrustedTrackSelection(
 }
 
 /**
+ * Every track on one album, mapped to the trusted server-only shape, in album
+ * order — regardless of readiness.
+ *
+ * Unlike `resolveTrustedTrackSelection` this does not filter or fail on
+ * unready tracks, because its caller is the *Session verifier*, which needs
+ * to recognize what a past purchase referred to rather than decide what may
+ * be sold now. A track whose sale was since switched off must still be
+ * identifiable on a receipt.
+ */
+export async function getTrustedAlbumTrackCommerce(
+  albumSlug: string,
+): Promise<
+  | { ok: true; albumId: string; albumSlug: string; tracks: TrustedTrackCommerceLookup[] }
+  | { ok: false; reason: "sanityUnconfigured" | "invalidAlbumSlug" | "albumNotFound" }
+> {
+  if (!isValidAlbumSlugShape(albumSlug)) {
+    return { ok: false, reason: "invalidAlbumSlug" };
+  }
+
+  const fetched = await fetchAlbumForTrackLookup(albumSlug);
+  if (!fetched.ok) return { ok: false, reason: fetched.reason };
+
+  const { album } = fetched;
+  const resolvedSlug = album.slug ?? albumSlug;
+
+  return {
+    ok: true,
+    albumId: album._id,
+    albumSlug: resolvedSlug,
+    tracks: (album.tracks ?? []).map((raw) => ({
+      ...mapSanityTrackToTrustedCommerce(raw),
+      albumId: album._id,
+      albumSlug: resolvedSlug,
+    })),
+  };
+}
+
+/**
  * Audits every published album's track-commerce configuration, returning only
  * sanitized verdicts.
  *

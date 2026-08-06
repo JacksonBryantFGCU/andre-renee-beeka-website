@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Meta } from "@/components/ui/Meta";
 import { cn } from "@/lib/cn";
 import type { Track } from "@/data/types";
+import { buildTrackCheckoutPayload } from "./track-selection";
 import { isSelectableTrack, type TrackSelectionState } from "./useTrackSelection";
 
 /**
@@ -36,17 +37,60 @@ function ineligibilityNote(track: Track): string {
   }
 }
 
+const CHECKOUT_ERROR_MESSAGE =
+  "Something went wrong starting checkout. Your selection has been kept — please try again.";
+
 export function TrackSelector({
+  albumSlug,
   tracks,
   selection,
   className,
 }: {
+  albumSlug: string;
   tracks: Track[];
   selection: TrackSelectionState;
   className?: string;
 }) {
-  const [notice, setNotice] = useState(false);
+  const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "pending" | "error">("idle");
   const eligibleCount = tracks.filter(isSelectableTrack).length;
+
+  /**
+   * Submits the selection to `POST /api/checkout/tracks`.
+   *
+   * The body carries the album slug and the selected track IDs and nothing
+   * else — no price, no total, no currency, no Stripe identifier. The server
+   * re-resolves all of that from published content and refuses any extra
+   * property outright.
+   *
+   * On a recoverable failure the selection is deliberately kept, so a
+   * customer who hit a transient error can retry without rebuilding it.
+   */
+  async function handleBuyTracks() {
+    if (checkoutStatus === "pending" || selection.count === 0) return;
+    setCheckoutStatus("pending");
+
+    try {
+      const response = await fetch("/api/checkout/tracks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildTrackCheckoutPayload(albumSlug, selection.selectedIds)),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      const url =
+        response.ok && data && typeof data === "object" && "url" in data && typeof data.url === "string"
+          ? data.url
+          : null;
+
+      if (!url) {
+        setCheckoutStatus("error");
+        return;
+      }
+
+      window.location.assign(url);
+    } catch {
+      setCheckoutStatus("error");
+    }
+  }
 
   return (
     <div className={className}>
@@ -125,18 +169,23 @@ export function TrackSelector({
 
       <div className="mt-[16px] flex flex-wrap items-center gap-[12px]">
         <Button
-          disabled={selection.count === 0}
-          onClick={() => setNotice(true)}
+          aria-busy={checkoutStatus === "pending"}
+          disabled={selection.count === 0 || checkoutStatus === "pending"}
+          onClick={handleBuyTracks}
           size="lg"
         >
-          Continue
+          {checkoutStatus === "pending"
+            ? "Starting checkout…"
+            : selection.count > 1
+              ? `Buy ${selection.count} tracks`
+              : "Buy track"}
         </Button>
-        {selection.count > 0 ? (
+        {selection.count > 0 && checkoutStatus !== "pending" ? (
           <button
             className="cursor-pointer border-0 bg-transparent p-0 font-meta text-[17px] tracking-[0.08em] text-graphite uppercase underline underline-offset-4 hover:text-ink"
             onClick={() => {
               selection.clear();
-              setNotice(false);
+              setCheckoutStatus("idle");
             }}
             type="button"
           >
@@ -145,12 +194,16 @@ export function TrackSelector({
         ) : null}
       </div>
 
-      {/* Honest about the boundary: this phase builds the selection, not the
-          payment. Nothing here can create a Checkout Session. */}
+      {checkoutStatus === "error" ? (
+        <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
+          {CHECKOUT_ERROR_MESSAGE}
+        </p>
+      ) : null}
+
+      {/* Honest about the boundary: payment works, delivery does not yet. */}
       <Meta className="mt-[14px] block text-graphite" size="base" tracking="tight">
-        {notice
-          ? "Single-track checkout is not connected yet — nothing has been charged. The full album can be purchased today."
-          : "Single-track checkout is being connected. Choosing tracks here does not start a payment."}
+        You&rsquo;ll complete this test purchase on Stripe&rsquo;s secure checkout. Track downloads
+        are being connected — this purchase confirms payment only.
       </Meta>
     </div>
   );

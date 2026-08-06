@@ -57,6 +57,7 @@ const allTracks = [sellable, albumOnly, notReady];
 function renderSelector(selectedIds: string[] = []) {
   return renderToStaticMarkup(
     createElement(TrackSelector, {
+      albumSlug: "the-long-room",
       tracks: allTracks,
       selection: selectionState(allTracks, selectedIds),
     }),
@@ -143,17 +144,23 @@ describe("TrackSelector markup", () => {
     expect(withOne).toContain('checked=""');
   });
 
-  it("disables Continue with an empty selection and enables it with one", () => {
+  it("disables the buy action with an empty selection and enables it with one", () => {
     // Matches the `disabled=""` ATTRIBUTE specifically — the button's Tailwind
     // classes contain `disabled:` variants that a looser pattern would hit.
-    const disabledContinue = /<button[^>]*\sdisabled=""[^>]*>Continue<\/button>/;
+    const disabledBuy = /<button[^>]*\sdisabled=""[^>]*>Buy track<\/button>/;
 
-    expect(renderSelector()).toMatch(disabledContinue);
-    expect(renderSelector(["a"])).not.toMatch(disabledContinue);
+    expect(renderSelector()).toMatch(disabledBuy);
+    expect(renderSelector(["a"])).not.toMatch(disabledBuy);
   });
 
-  it("says plainly that no payment happens yet", () => {
-    expect(markup).toContain("does not start a payment");
+  it("names the number of tracks being bought", () => {
+    expect(renderSelector(["a"])).toContain(">Buy track<");
+  });
+
+  it("says plainly that payment works but delivery does not yet", () => {
+    expect(markup).toContain("Stripe");
+    expect(markup).toContain("Track downloads");
+    expect(markup).toContain("confirms payment only");
   });
 
   it("renders no audio control, so preview playback is untouched", () => {
@@ -200,6 +207,66 @@ describe("PurchasePanel markup", () => {
 
     expect(markup).not.toContain("Select Individual Tracks");
     expect(markup).toContain("Sold Out");
+  });
+});
+
+describe("track checkout activation", () => {
+  it("labels the action for a single and for several tracks", () => {
+    expect(renderSelector(["a"])).toContain(">Buy track<");
+
+    const twoSellable = [track("a", "01", {}), track("d", "04", {})];
+    const markup = renderToStaticMarkup(
+      createElement(TrackSelector, {
+        albumSlug: "the-long-room",
+        tracks: twoSellable,
+        selection: selectionState(twoSellable, ["a", "d"]),
+      }),
+    );
+
+    expect(markup).toContain(">Buy 2 tracks<");
+    expect(markup).toContain("$2.98");
+  });
+
+  it("offers a way to clear a selection", () => {
+    expect(renderSelector(["a"])).toContain("Clear selection");
+    expect(renderSelector()).not.toContain("Clear selection");
+  });
+
+  it("renders no download control — payment only in this phase", () => {
+    const markup = renderSelector(["a"]);
+    expect(markup.toLowerCase()).not.toContain("download now");
+    expect(markup).toContain("confirms payment only");
+  });
+});
+
+describe("PurchasePanel track-cancel notice", () => {
+  it("shows a track-specific cancellation notice, not the album one", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PurchasePanel, { album: album(), tracksCancelled: true }),
+    );
+
+    expect(markup).toContain("Track checkout was cancelled");
+    expect(markup).toContain("no payment was completed");
+    // Opens in track mode so the notice sits where the customer left off.
+    expect(markup).toContain('type="checkbox"');
+  });
+
+  it("keeps the full-album cancellation notice distinct", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PurchasePanel, { album: album(), cancelled: true }),
+    );
+
+    expect(markup).toContain("Checkout was cancelled");
+    expect(markup).not.toContain("Track checkout was cancelled");
+  });
+
+  it("restores no selection after a cancellation", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PurchasePanel, { album: album(), tracksCancelled: true }),
+    );
+
+    expect(markup).toContain("No tracks selected");
+    expect(markup).not.toContain('checked=""');
   });
 });
 

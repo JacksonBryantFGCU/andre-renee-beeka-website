@@ -117,7 +117,7 @@ async function main() {
 
   console.log("");
   console.log(
-    `${TAG} tracksOfferedIndividually=${content.tracksOfferedIndividually} (individual-track Checkout is not connected — Phase 11B)`,
+    `${TAG} tracksOfferedIndividually=${content.tracksOfferedIndividually} (test-mode track Checkout is connected; per-track download fulfillment is not — Phase 11C)`,
   );
 
   console.log("");
