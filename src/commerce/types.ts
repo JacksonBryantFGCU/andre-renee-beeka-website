@@ -106,3 +106,55 @@ export interface TrustedCommerceFormat {
   fulfillment?: PrivateFulfillmentConfig;
   verificationStatus: "verified" | "unverified";
 }
+
+/* -------------------------------------------------------------------------- */
+/* Phase 7B: trusted commerce lookup and R2 delivery                          */
+/* -------------------------------------------------------------------------- */
+
+/** A `TrustedCommerceFormat` with its owning album's identity attached. Server-only. */
+export interface TrustedCommerceLookup extends TrustedCommerceFormat {
+  albumId: string;
+  albumSlug: string;
+}
+
+/** Why `getTrustedCommerceFormat` could not return a usable, fully-verified fulfillment configuration. */
+export type CommerceLookupFailureReason =
+  | "sanityUnconfigured"
+  | "albumNotFound"
+  | "formatNotFound"
+  | "notReady";
+
+export type CommerceLookupResult =
+  | { ok: true; lookup: TrustedCommerceLookup }
+  | { ok: false; reason: CommerceLookupFailureReason; readinessReason?: ReadinessFailureReason };
+
+/** Sanitized, non-network-error-leaking failure categories for an R2 metadata lookup. */
+export type R2MetadataFailureCategory =
+  | "notConfigured"
+  | "invalidKey"
+  | "notFound"
+  | "forbidden"
+  | "networkFailure"
+  | "unknown";
+
+export type R2ObjectMetadataResult =
+  | {
+      ok: true;
+      contentLength?: number;
+      contentType?: string;
+      lastModified?: Date;
+      etag?: string;
+    }
+  | { ok: false; category: R2MetadataFailureCategory };
+
+/** Why a presigned download URL could not be generated. Never describes a secret value. */
+export type R2PresignFailureReason =
+  | "notConfigured"
+  | "invalidObjectKey"
+  | "invalidFilename"
+  | "invalidContentType"
+  | "unexpectedExtensionForContentType";
+
+export type R2PresignResult =
+  | { ok: true; url: string; expiresAt: Date; expiresInSeconds: number; contentDisposition: string }
+  | { ok: false; reason: R2PresignFailureReason };

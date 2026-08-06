@@ -17,55 +17,13 @@
  */
 import { getCommerceConfigStatus } from "../src/commerce/env";
 import { resolveCommerceReadiness } from "../src/commerce/readiness";
-import type { TrustedCommerceFormat } from "../src/commerce/types";
+import type { RawSanityCommerceFormat } from "../src/commerce/sanity-mapping";
+import { mapSanityFormatToTrustedCommerceFormat } from "../src/commerce/sanity-mapping";
 import { maskObjectKey } from "../src/commerce/validation";
 import { isSanityConfigured } from "../src/sanity/lib/env-check";
 import { ALBUMS_QUERY } from "../src/sanity/lib/queries";
 
 const CONNECT = process.argv.includes("--connect");
-
-function toTrusted(f: {
-  id: string | null;
-  formatType: string | null;
-  commerceEnabled: boolean | null;
-  stripePriceId: string | null;
-  stripeProductId: string | null;
-  unitAmount: number | null;
-  currency: string | null;
-  r2ObjectKey: string | null;
-  downloadFilename: string | null;
-  contentType: string | null;
-  approxFileSizeBytes: number | null;
-  downloadEnabled: boolean | null;
-  commerceVerificationStatus: string | null;
-}): TrustedCommerceFormat {
-  const isDigital = f.formatType === "digital";
-  return {
-    formatId: f.id ?? "",
-    formatType: f.formatType ?? "",
-    kind: isDigital ? "digital" : "physical",
-    commerceEnabled: Boolean(f.commerceEnabled),
-    price: f.stripePriceId
-      ? {
-          priceId: f.stripePriceId,
-          productId: f.stripeProductId ?? undefined,
-          unitAmount: f.unitAmount ?? 0,
-          currency: (f.currency ?? "").toLowerCase(),
-        }
-      : undefined,
-    fulfillment:
-      f.r2ObjectKey || f.downloadFilename || f.contentType
-        ? {
-            objectKey: f.r2ObjectKey ?? "",
-            downloadFilename: f.downloadFilename ?? "",
-            contentType: f.contentType ?? "",
-            approxFileSizeBytes: f.approxFileSizeBytes ?? undefined,
-            downloadEnabled: Boolean(f.downloadEnabled),
-          }
-        : undefined,
-    verificationStatus: f.commerceVerificationStatus === "verified" ? "verified" : "unverified",
-  };
-}
 
 async function runConfigReport() {
   console.log(`[commerce:diagnose] commerceConfigStatus=${getCommerceConfigStatus()}`);
@@ -77,13 +35,13 @@ async function runConfigReport() {
 
   const { client } = await import("../src/sanity/lib/client");
   const albums = await client.fetch<
-    Array<{ slug: string | null; formats: Array<Parameters<typeof toTrusted>[0]> | null }>
+    Array<{ slug: string | null; formats: Array<RawSanityCommerceFormat> | null }>
   >(ALBUMS_QUERY);
 
   for (const album of albums) {
     if (!album.slug) continue;
     for (const f of album.formats ?? []) {
-      const trusted = toTrusted(f);
+      const trusted = mapSanityFormatToTrustedCommerceFormat(f);
       const readiness = resolveCommerceReadiness(trusted);
       const stripeConfigured = Boolean(trusted.price?.priceId);
       const r2Configured = Boolean(trusted.fulfillment?.objectKey);
@@ -107,7 +65,7 @@ async function runConfigReport() {
 async function runConnectivityProbes() {
   console.log("\n[commerce:diagnose] --connect passed: running read-only connectivity probes.");
 
-  const { probeStripeAuthentication } = await import("../src/commerce/stripe");
+  const { probeStripeAuthentication } = await import("../src/commerce/stripe-client");
   try {
     const result = await probeStripeAuthentication();
     console.log(`[commerce:diagnose] stripe: authenticated=${result.authenticated} livemode=${result.livemode}`);
@@ -115,7 +73,7 @@ async function runConnectivityProbes() {
     console.log(`[commerce:diagnose] stripe: probe failed (${(error as Error).message})`);
   }
 
-  const { probeR2BucketAccess, probeR2ObjectExists } = await import("../src/commerce/r2");
+  const { probeR2BucketAccess, probeR2ObjectExists } = await import("../src/commerce/r2-client");
   try {
     await probeR2BucketAccess();
     console.log("[commerce:diagnose] r2: bucket accessible=true");

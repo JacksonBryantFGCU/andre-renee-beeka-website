@@ -12,7 +12,8 @@
     "sanity:typegen": "sanity schemas extract && sanity typegen generate",
     "sanity:seed": "sanity exec scripts/seed.ts --with-user-token",
     "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts",
-    "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts"
+    "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts",
+    "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1103.0",
@@ -25,6 +26,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sanity": "^5.31.1",
+    "server-only": "^0.0.1",
     "stripe": "^22.4.0",
     "styled-components": "^6.4.4",
     "tailwind-merge": "^3.6.0",

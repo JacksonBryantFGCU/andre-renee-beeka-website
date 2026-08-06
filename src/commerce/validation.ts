@@ -59,8 +59,16 @@ export function isValidContentType(value: string | null | undefined): value is s
   return typeof value === "string" && ALLOWED_CONTENT_TYPES.has(value.toLowerCase());
 }
 
-/** Bounds for a future presigned-URL expiration, in seconds. Enforced here so no caller can request an unbounded link. */
+/**
+ * Bounds for a presigned-URL expiration, in seconds. R2/S3 itself allows
+ * 1 second to 7 days; this application imposes a much stricter policy so a
+ * generated link is only ever short-lived. Centralized here so every caller
+ * (readiness, delivery, diagnostics) enforces the same limits.
+ */
 export const PRESIGN_EXPIRATION_BOUNDS = { minSeconds: 60, maxSeconds: 900 } as const;
+
+/** Applied when no expiration is requested, or the request is missing/invalid. */
+export const DEFAULT_PRESIGN_EXPIRATION_SECONDS = 300;
 
 export function isValidPresignExpiration(seconds: number): boolean {
   return (
@@ -68,6 +76,66 @@ export function isValidPresignExpiration(seconds: number): boolean {
     seconds >= PRESIGN_EXPIRATION_BOUNDS.minSeconds &&
     seconds <= PRESIGN_EXPIRATION_BOUNDS.maxSeconds
   );
+}
+
+/**
+ * Resolves a requested expiration to one that satisfies
+ * `PRESIGN_EXPIRATION_BOUNDS`: out-of-range numeric requests are clamped to
+ * the nearest bound, and a missing/non-finite/non-integer request falls back
+ * to `DEFAULT_PRESIGN_EXPIRATION_SECONDS`. Always returns a valid value —
+ * never throws, never returns something `isValidPresignExpiration` would reject.
+ *
+ * A presigned URL can be reused by anyone holding it until it expires — this
+ * is not a one-time-download mechanism, and shortening the expiration does
+ * not stop someone from copying the file once they've downloaded it.
+ */
+export function resolvePresignExpiration(requestedSeconds: number | null | undefined): number {
+  if (typeof requestedSeconds !== "number" || !Number.isFinite(requestedSeconds)) {
+    return DEFAULT_PRESIGN_EXPIRATION_SECONDS;
+  }
+  const rounded = Math.round(requestedSeconds);
+  return Math.min(Math.max(rounded, PRESIGN_EXPIRATION_BOUNDS.minSeconds), PRESIGN_EXPIRATION_BOUNDS.maxSeconds);
+}
+
+/**
+ * Strict allow-list charset for a customer-facing download filename: ASCII
+ * letters, digits, space, dot, underscore, hyphen, and parentheses, must
+ * start with a letter or digit. Deliberately conservative — this is what
+ * makes `buildContentDisposition` safe without needing to escape anything:
+ * quotes, backslashes, CR/LF, and all other control characters are simply
+ * outside the allowed charset, not escaped.
+ */
+const SAFE_FILENAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,254}$/;
+
+export function isSafeDownloadFilename(value: string | null | undefined): value is string {
+  return typeof value === "string" && SAFE_FILENAME_PATTERN.test(value);
+}
+
+const CONTENT_TYPE_EXTENSIONS: Record<string, readonly string[]> = {
+  "application/zip": [".zip"],
+  "application/x-zip-compressed": [".zip"],
+  "audio/flac": [".flac"],
+  "audio/wav": [".wav"],
+  "audio/mpeg": [".mp3"],
+};
+
+/** Whether `filename`'s extension is one this `contentType` is expected to use. */
+export function isExpectedExtensionForContentType(filename: string, contentType: string): boolean {
+  const extensions = CONTENT_TYPE_EXTENSIONS[contentType.toLowerCase()];
+  if (!extensions) return false;
+  const lower = filename.toLowerCase();
+  return extensions.some((ext) => lower.endsWith(ext));
+}
+
+/**
+ * Builds a safe `Content-Disposition: attachment` header value for a
+ * validated filename. Only ever called after `isSafeDownloadFilename` and
+ * `isExpectedExtensionForContentType` both pass — the allow-list charset
+ * means no character in `filename` can break out of the quoted string or
+ * inject a header/line break, so no further escaping is needed or attempted.
+ */
+export function buildContentDisposition(filename: string): string {
+  return `attachment; filename="${filename}"`;
 }
 
 /**

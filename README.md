@@ -444,36 +444,68 @@ presigned R2 download link. The browser never supplies a price, a Stripe
 Price/Product ID, or an R2 object key, and no permanent public URL to an
 album file is ever created.
 
-### What Phase 7A actually built
+### Server-only module architecture
 
-- **`src/commerce/env.ts`** — centralized, server-only (`import "server-only"`)
-  reading of all commerce environment variables. Every reader is
-  non-throwing: an unconfigured or partially-configured environment is a
-  valid state (`unconfigured` / `stripeOnly` / `r2Only` /
-  `foundationConfigured`), not an error, so the public site builds and
-  renders with no commerce variables set at all.
+Every module under `src/commerce/` falls into one of two families:
+
+- **Pure / CLI-safe** (`env.ts`, `types.ts`, `errors.ts`, `validation.ts`,
+  `readiness.ts`, `sanity-mapping.ts`, `stripe-client.ts`, `r2-client.ts`,
+  `lookup-core.ts`) — no `import "server-only"`. These hold all the actual
+  logic, including the two that touch credentials (`stripe-client.ts`,
+  `r2-client.ts`). They're safe to import from a `sanity exec`/tsx CLI
+  script, which runs outside Next's webpack pipeline — the `server-only`
+  package throws unconditionally in that context, which is why it can't
+  live here.
+- **Next-guarded wrappers** (`stripe.ts`, `r2.ts`, `lookup.ts`) — a few
+  lines each, `import "server-only"` plus `export * from "./<pure-module>"`.
+  Application route handlers and server components should import these,
+  never the pure modules directly, so an accidental import from a
+  `"use client"` file fails the Next.js build immediately.
+
+CLI scripts (`scripts/commerce-*.ts`) always import the pure modules
+directly. No client component imports anything under `src/commerce/`.
+
+- **`src/commerce/env.ts`** — the one place `process.env` is read for
+  Stripe/R2 configuration. Every reader is non-throwing: an unconfigured or
+  partially-configured environment is a valid state (`unconfigured` /
+  `stripeOnly` / `r2Only` / `foundationConfigured`), not an error, so the
+  public site builds and renders with no commerce variables set at all.
 - **`src/commerce/types.ts`** — domain types (`CommerceReadinessState`,
-  `TrustedCommerceFormat`, `PrivateFulfillmentConfig`, etc.). Raw Stripe/R2
-  SDK types and raw Sanity query-result types never cross into UI
-  components.
-- **`src/commerce/stripe.ts`** / **`src/commerce/r2.ts`** — lazy, server-only
-  clients. Neither makes a network call at import time. The Stripe client
-  refuses to initialize with a live secret key outside `NODE_ENV=production`.
-  Both expose only read-only diagnostic probes in this phase (Stripe
-  balance-retrieve for authentication, R2 `HeadBucket`/`HeadObject`) — no
-  Product, Price, Checkout Session, Payment Intent, Charge, upload, or
-  delete call exists anywhere in the codebase.
+  `TrustedCommerceFormat`, `TrustedCommerceLookup`, `PrivateFulfillmentConfig`,
+  `R2ObjectMetadataResult`, `R2PresignResult`, etc.). Raw Stripe/R2 SDK types
+  and raw Sanity query-result types never cross into UI components.
+- **`src/commerce/sanity-mapping.ts`** — the single shared mapper from a raw
+  Sanity `albumFormat` record to `TrustedCommerceFormat`. Used by
+  `content/normalize/album.ts`, `commerce/lookup-core.ts`, and
+  `scripts/commerce-diagnose.ts` — Stripe/R2 identifiers are never re-parsed
+  in more than this one place.
+- **`stripe-client.ts` / `r2-client.ts`** (via the guarded `stripe.ts` /
+  `r2.ts` wrappers in application code) — lazy clients. Neither makes a
+  network call at import time. The Stripe client refuses to initialize with
+  a live secret key outside `NODE_ENV=production`. No Product, Price,
+  Checkout Session, Payment Intent, Charge, upload, or delete call exists
+  anywhere in the codebase — only read-only operations (Stripe
+  balance-retrieve, R2 `HeadBucket`/`HeadObject`/`GetObject`-presign).
 - **`src/commerce/readiness.ts`** — the resolver. Given a trusted,
   server-only album-format record, it returns one of four public states:
   `physical` (not digital), `unavailable` (digital, commerce not enabled),
   `configuring` (enabled but incomplete/unverified), or `testReady` (fully
-  configured and verified — safe to build a future test-mode checkout on).
-  It never makes a network call and never throws.
+  configured and verified). It never makes a network call and never throws.
+- **`src/commerce/lookup-core.ts`** (via the guarded `lookup.ts` wrapper) —
+  `getTrustedCommerceFormat(albumSlug, formatId)`, the dedicated,
+  server-only trusted lookup groundwork for Phase 7C/7D. Reuses the site's
+  existing `ALBUM_BY_SLUG_QUERY` rather than a new ad hoc query, and fails
+  closed: it only returns `ok: true` when the readiness resolver says the
+  format is `testReady`. A future Checkout/download endpoint must treat any
+  other result as "do not sell/deliver this."
 - **`src/commerce/validation.ts`** — pure shape checks for a Stripe Price ID,
   a Stripe Product ID, a unit amount, a currency, an R2 object key, a
-  download filename, a content type, and presigned-URL expiration bounds
-  (60–900 seconds). Shape-only: none of these confirm the identifier exists
-  in the live Stripe/R2 account.
+  strict-allow-list download filename (safe for `Content-Disposition`
+  without escaping), a content type, an extension-vs-content-type check, and
+  presigned-URL expiration handling (`PRESIGN_EXPIRATION_BOUNDS`:
+  60–900 seconds, `DEFAULT_PRESIGN_EXPIRATION_SECONDS`: 300,
+  `resolvePresignExpiration()` clamps out-of-range requests). Shape-only:
+  none of these confirm an identifier exists in the live Stripe/R2 account.
 
 ### Stripe Product/Price relationship
 
@@ -489,12 +521,28 @@ them.
 
 Cloudflare R2 holds the private, downloadable album files. The bucket used
 in development is private, and every credential in `.env.local` is scoped to
-that one bucket. `src/commerce/r2.ts` never constructs a public URL, and no
-presigned customer download link exists yet — that is explicitly deferred to
-a later phase (Phase 7B+). A single harmless dummy ZIP is uploaded at
-`albums/the-long-room/the-long-room-test-download.zip`, referenced only by
-the diagnostics script, and clearly marked as development/test data — no
+that one bucket. `src/commerce/r2-client.ts` never constructs a public or
+custom-domain URL — the only URLs it produces are short-lived, S3-API
+presigned GET URLs for one object at a time (`createPresignedDownloadUrl`),
+proven end-to-end in Phase 7B (see below). A single harmless dummy ZIP is
+uploaded at `albums/the-long-room/the-long-room-test-download.zip`, used by
+the diagnostics scripts and clearly marked as development/test data — no
 real music has been uploaded.
+
+**A presigned URL is a bearer credential for its lifetime.** Anyone holding
+it can use it, and it can be reused (it is not a one-time-download
+mechanism) until it expires. This application clamps expiration to 60–900
+seconds (default 300) — see `PRESIGN_EXPIRATION_BOUNDS` in
+`src/commerce/validation.ts` — well inside R2's own 1-second–7-day allowance.
+Shortening the expiration limits how long the *link* works; it does not
+prevent someone who already downloaded the file from keeping or sharing that
+copy.
+
+**No public or customer-facing download route exists yet** — that is
+explicitly deferred to Phase 7C/7D, alongside Checkout and the webhook. The
+utilities built in Phase 7B (`getObjectMetadata`, `createPresignedDownloadUrl`)
+are groundwork only, exercised today by a CLI diagnostic
+(`pnpm commerce:r2-download-test`), never by a web request.
 
 ### Sanity mapping
 
@@ -519,8 +567,8 @@ serialization boundary.
 ### Test-mode-only status
 
 The Stripe account, product, and price referenced by this foundation are
-**test mode only**. `src/commerce/stripe.ts` actively rejects a live secret
-key outside production. There is no live-payment code path in this
+**test mode only**. `src/commerce/stripe-client.ts` actively rejects a live
+secret key outside production. There is no live-payment code path in this
 repository.
 
 ### Environment variables
@@ -539,29 +587,50 @@ All server-only (no `NEXT_PUBLIC_` prefix), see `.env.example`:
 ### Diagnostic commands
 
 ```bash
-pnpm commerce:diagnose               # configuration report only — no network call
-pnpm commerce:diagnose -- --connect  # adds read-only Stripe/R2 connectivity probes
+pnpm commerce:diagnose                          # configuration report only — no network call
+pnpm commerce:diagnose -- --connect              # adds read-only Stripe/R2 connectivity probes
+pnpm commerce:r2-download-test -- --album <slug> --format <id>                # presign + HEAD check, URL withheld
+pnpm commerce:r2-download-test -- --album <slug> --format <id> --print-url    # also prints the full presigned URL
+pnpm commerce:r2-download-test -- --album <slug> --format <id> --expires 120  # custom expiration (clamped to 60–900s)
 ```
 
-The base report lists, per album format: album slug, format ID, digital vs.
-physical, whether commerce is enabled, whether a Stripe Price looks
-configured, whether R2 fulfillment looks configured, the resolved readiness
-state, and the safe failure reason. `--connect` additionally authenticates
-against Stripe (read-only balance retrieve) and confirms R2 bucket/object
-access (read-only `HeadBucket`/`HeadObject`) — object keys are always
-masked in the output, and no secret value is ever printed.
+`commerce:diagnose`'s base report lists, per album format: album slug,
+format ID, digital vs. physical, whether commerce is enabled, whether a
+Stripe Price looks configured, whether R2 fulfillment looks configured, the
+resolved readiness state, and the safe failure reason. `--connect`
+additionally authenticates against Stripe (read-only balance retrieve) and
+confirms R2 bucket/object access (read-only `HeadBucket`/`HeadObject`) —
+object keys are always masked in the output, and no secret value is ever
+printed.
 
-### Phase 7A boundaries
+`commerce:r2-download-test` proves secure private delivery end-to-end: it
+resolves the object through the trusted commerce lookup where possible
+(falling back, only for `--album the-long-room --format digital`, to the
+known Phase 7A dummy object when Sanity commerce isn't configured yet —
+always printed explicitly, never silent), confirms the object exists via a
+`HEAD` request, compares configured vs. actual size when available,
+generates a short-lived presigned `GET` URL, and prints its expiration and
+sanitized filename. The full URL is withheld unless `--print-url` is passed
+explicitly — it is a bearer credential and must never be logged, committed,
+or stored anywhere by default.
 
-Implemented: dependencies, server-only commerce configuration, commerce
-domain types, Sanity schema additions, GROQ/normalizer updates, the Stripe
-and R2 client foundations, the readiness resolver, safe UI readiness copy,
-and diagnostics.
+### Phase 7A/7B boundaries
 
-Deferred to a later phase: the Checkout Session endpoint and Stripe
+Phase 7A implemented: dependencies, commerce environment configuration,
+commerce domain types, Sanity schema additions, GROQ/normalizer updates, the
+Stripe and R2 client foundations, the readiness resolver, safe UI readiness
+copy, and configuration diagnostics.
+
+Phase 7B implemented: the server-only/CLI-safe module split described above,
+the trusted commerce lookup (`getTrustedCommerceFormat`), R2 object metadata
+lookup (`getObjectMetadata`), presigned GET URL generation
+(`createPresignedDownloadUrl`) with safe `Content-Disposition` handling and
+centralized expiration policy, and the `commerce:r2-download-test` CLI proof.
+
+Deferred to a later phase (7C/7D): the Checkout Session endpoint and Stripe
 redirect, the webhook route and signature verification, payment
-fulfillment, the customer download endpoint, presigned customer download
-links, any live payment, and any Product/Price creation or R2
+fulfillment, the customer-facing download endpoint, presigned links reaching
+a customer, any live payment, and any Product/Price creation or R2
 upload/delete through application code.
 
 ## Current integration status
@@ -629,6 +698,7 @@ pnpm sanity:schema:extract    # regenerate schema.json
 pnpm sanity:typegen           # regenerate sanity.types.ts
 pnpm sanity:seed              # dry run only by default — see Seed workflow
 pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
+pnpm commerce:r2-download-test -- --album the-long-room --format digital  # R2 presigned-download proof
 ```
 
 ## Known issues or warnings

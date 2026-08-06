@@ -1,15 +1,19 @@
 import type { CommerceConfigStatus, StripeKeyMode } from "./types";
 
 /**
- * Centralized, server-only commerce environment handling.
+ * Centralized commerce environment handling — the one place that reads
+ * `process.env` for Stripe/R2 configuration (never duplicated elsewhere).
  *
- * "Server-only" here follows this codebase's existing convention (see
- * `src/sanity/lib/env-check.ts`): no `NEXT_PUBLIC_` prefix on any of these
- * variables, and this module is never imported by a `"use client"` file.
- * The `server-only` npm package was deliberately not used — it throws
- * unconditionally outside Next's webpack pipeline, which would break the
- * `sanity exec`-based diagnostic script (`scripts/commerce-diagnose.ts`)
- * that also needs to read this configuration.
+ * This module deliberately does NOT `import "server-only"`: it's a pure
+ * config-shape reader with no credential-bearing client, and both
+ * `sanity exec`/tsx CLI scripts and the guarded Next wrappers (`./stripe.ts`,
+ * `./r2.ts`, which DO carry the `server-only` guard) need to import it. The
+ * `server-only` package throws unconditionally outside Next's webpack
+ * pipeline, so it can only live on modules CLI scripts never import
+ * directly — see the architecture note in `./r2-client.ts`.
+ *
+ * No `NEXT_PUBLIC_` prefix on any of these variables, and this module is
+ * never imported by a `"use client"` file.
  *
  * Every reader here is non-throwing and does no network I/O — it only
  * inspects `process.env`. This module must be safe to call during normal
