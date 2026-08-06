@@ -16,6 +16,7 @@
     "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts",
     "commerce:preflight": "sanity exec scripts/commerce-preflight.ts",
     "audio:diagnose": "sanity exec scripts/audio-diagnose.ts",
+    "contact:diagnose": "sanity exec scripts/contact-diagnose.ts",
     "audio:test-clip": "node scripts/make-test-audio.mjs",
     "test": "vitest run"
   },
@@ -29,6 +30,7 @@
     "next-sanity": "^13.2.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "resend": "^6.18.1",
     "sanity": "^5.31.1",
     "server-only": "^0.0.1",
     "stripe": "^22.4.0",

@@ -60,14 +60,6 @@ export const musicWithPurpose = {
 export const contactFormContent = {
   heading: "Get in touch",
   body: "One form for everything: press, performances, licensing, collaboration, and help with an order. Press and licensing are answered first.",
-  topics: [
-    "General enquiry",
-    "Press",
-    "Performance booking",
-    "Licensing",
-    "Collaboration",
-    "Album order support",
-  ],
   labels: {
     topic: "Topic",
     name: "Your name",
@@ -75,13 +67,39 @@ export const contactFormContent = {
     message: "Message",
     consent: "My details may be used to reply to this message.",
     submit: "Send message",
+    submitting: "Sending…",
   },
   /**
-   * Shown on submit. The form is a visual prototype: no request is sent, no
-   * value is stored, and it must never claim a message was delivered.
+   * Shown under the intro copy beside the form. Deliberately makes no promise
+   * about how quickly a reply arrives — no response time has been agreed with
+   * Andre and Renee.
    */
-  notConnectedNotice:
-    "The contact form is not connected yet. No message was sent.",
+  privacyNote:
+    "Your name, email address, and message are sent to Andre and Renee so they can reply to you. They are not added to a mailing list.",
+  /**
+   * Submission outcomes. Each states plainly what did or did not happen — the
+   * success line is only ever shown after the server confirms the message was
+   * accepted for delivery, and no failure line is allowed to read like a
+   * success. Keyed by `ContactErrorCode` in src/contact/form-state.ts.
+   */
+  status: {
+    submitting: "Sending your message…",
+    successHeading: "Message sent",
+    successBody: "Your message was sent successfully.",
+    errorHeading: "Your message was not sent",
+    errors: {
+      validation: "Some details need correcting. Check the fields above and try again.",
+      rateLimited:
+        "Several messages have already been sent from this connection. Please wait a little while and try again.",
+      deliveryUnavailable:
+        "Messages cannot be sent from this form right now. Nothing was sent — please try again later.",
+      deliveryFailed:
+        "The message could not be delivered. Nothing reached Andre and Renee — please try again.",
+      network:
+        "Your message could not be sent because the connection failed. Check your connection and try again.",
+      unexpected: "Something went wrong and the message was not sent. Please try again.",
+    },
+  },
 };
 
 export const contactMeta = {
