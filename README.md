@@ -1241,6 +1241,270 @@ instructions, absent a clear security/correctness blocker:
   this system, or reasonably addable to it, prevents that after the fact.
 - Stripe remains the authoritative payment record for this application.
 
+## Individual-track commerce (Phase 11A)
+
+Phase 11A. The content model, trusted server lookups, and selection UI for
+buying **one track** or **several tracks** from an album, alongside the
+existing full-album purchase. **No track payment and no track download exist
+yet** — see [Phase 11A boundaries](#phase-11a-boundaries).
+
+### The hybrid model
+
+The site sells music two ways, and the two are stored and delivered
+differently on purpose.
+
+| | Full album | Individual track |
+| --- | --- | --- |
+| Stripe | One Price for the album | One Price per track |
+| Private R2 object | One **ZIP** | One **audio file** |
+| Contains | FLAC + MP3 versions, artwork, liner notes, credits, extras | The single audio file, nothing else |
+| Example key | `albums/the-long-room/the-long-room-full-album.zip` | `albums/the-long-room/tracks/01-first-track.flac` |
+| Delivery | Presigned URL to the ZIP | Presigned URL to the audio file |
+
+**Artwork, liner notes, credits, and README extras belong only in the
+full-album ZIP.** A track purchase delivers audio and nothing else.
+
+### Why there are no per-track ZIPs
+
+A ZIP per track would mean a second copy of every song plus duplicated
+artwork in the bucket, all of which has to be rebuilt and re-uploaded
+whenever the artwork or the master changes. The audio file *is* the product
+for a single, so it is stored once and served directly.
+
+### Why no ZIP is generated at runtime
+
+Building an archive per purchase would mean streaming several hundred MB
+through the application, holding it somewhere while the customer downloads
+it, and re-doing that work on every retry — for a package the customer did
+not ask for. A multi-track purchase instead produces **one Download button
+per purchased track**, each resolving to that track's own private object.
+
+### V1 limits
+
+- **One album per purchase.** Tracks from different albums cannot be
+  combined; there is no cross-album cart.
+- **No persistent cart.** The selection lives in React state for the life of
+  the page. Nothing is written to `localStorage`, a cookie, or the server,
+  and there are no customer accounts or saved purchases.
+- **Album and tracks are mutually exclusive.** One Checkout Session is
+  either the full album or a set of tracks, never both.
+- **No bundle discounts**, no automatic substitution of the album price when
+  a customer selects most of the tracks, and no separate card-processing
+  surcharge.
+
+### Stable track identity
+
+Every track carries a required, slug-shaped **ID** (`t01`, `first-track`).
+It is the track's permanent identity: the featured preview links to it, and
+an individual purchase is recorded against it.
+
+It survives track reordering, retitling, description changes, and preview
+replacement, because it is an explicit field rather than an array position.
+Duplicate IDs are rejected by Studio validation, and — belt and braces —
+the server-side resolver refuses to sell **any** copy of a duplicated ID,
+because a duplicate makes the purchase mapping ambiguous.
+
+Reordering an album in Sanity therefore cannot silently move a purchase, a
+selection, or a download onto a different song.
+
+### Track commerce fields
+
+Under **Individual sale** on each track:
+
+| Field | Notes |
+| --- | --- |
+| Sell this track individually | Off by default. Most tracks stay album-only, and that is fine. |
+| Stripe Price ID | `price_...`. Required while individual sale is on. |
+| Stripe Product ID | `prod_...`, optional and informational. |
+| Expected unit amount | Minor units, e.g. `149` for $1.49. |
+| Currency | `usd`. Must match every other track on the album. |
+| Private track audio object key | The full-quality private audio file. **Not** the preview clip, **not** a ZIP. |
+| Download filename | e.g. `01 - First Track.flac`. Extension must match the audio type. |
+| Audio type | FLAC or MP3. |
+| Approximate file size | Optional, informational. |
+| Download enabled | Requires the object key, filename, and type. |
+| Commerce verification status | A maintainer has confirmed the Price and the file. |
+| Internal fulfillment note | Never shown publicly. |
+
+Authoring validation distinguishes two cases deliberately: an **unfinished**
+setup (a track switched on whose object key is not filled in yet) is a
+warning, while an **unsafe or contradictory** one (a traversing key, a `.mp3`
+filename on a FLAC track, download enabled with no object, a ZIP key on a
+track) is an error. No credential, presigned URL, or public URL field exists
+anywhere in the schema.
+
+### Supported paid audio formats
+
+**One paid file per track**, in one of two formats:
+
+| Content type | Extension |
+| --- | --- |
+| `audio/flac` | `.flac` |
+| `audio/mpeg` | `.mp3` (320 kbps) |
+
+FLAC is the lossless default; MP3 is allowed because a 320 kbps single is a
+legitimate, much smaller product. WAV is deliberately excluded for singles
+(no advantage over FLAC at a far larger size), though it remains allowed for
+a full-album download. There is **no per-track format selector** in V1: the
+Sanity document decides which file that track delivers. The full-album ZIP
+may still contain both FLAC and MP3 versions.
+
+### Public and private data separation
+
+The split mirrors the album-format commerce layer exactly.
+
+**Public** (`PublicTrackCommerce`, reaches the browser): whether the track is
+individually purchasable, its readiness state, and its display amount,
+currency, and formatted price. Prices are public — they are printed on the
+page — but the server never trusts one coming back.
+
+**Private** (`TrustedTrackCommerce`, server-only): Stripe Price and Product
+IDs, the R2 object key, the download filename, the content type, the file
+size, the internal note.
+
+`toPublicTrackCommerce` builds the public object field-by-field from an
+explicit list, so a new private field cannot leak by being forgotten. The
+trusted lookups live behind `src/commerce/track-lookup.ts`, which carries the
+`server-only` guard — importing it from a Client Component fails the build.
+
+### What the browser may send
+
+Only `albumSlug` and `selectedTrackIds`. Never a price, a total, a currency,
+a Stripe Price or Product ID, an object key, a filename, a content type, a
+file size, an album or track title, or any claim of eligibility. The server
+re-resolves all of it from published content.
+
+### Readiness and the trusted resolvers
+
+`resolveTrackCommerceReadiness` is pure — no network, no throw — and returns
+one of `unavailable`, `incomplete`, `invalid`, `testReady`, or `liveReady`
+plus a safe reason that never contains a private value. `liveReady` is
+modeled but unreachable: live Stripe activation has not happened, so a fully
+configured track is `testReady`, which is why a configured track blocks a
+*production* launch.
+
+Two guarded server functions build on it:
+
+- `getTrustedTrackCommerce(albumSlug, trackId)` — one track.
+- `resolveTrustedTrackSelection(albumSlug, selectedTrackIds)` — a selection.
+  Requires a non-empty, duplicate-free selection of at most **25** tracks
+  (the largest album in the catalogue has 11); every track must exist on that
+  album and be `testReady`; every track must share one currency; the total is
+  summed in integer minor units and an unsafe sum is refused. The result is
+  ordered by the **album's** track order, not the request's.
+
+Both fail closed. A non-`ok` result means "do not sell this" and no caller
+may build a fallback around one. Neither contacts Stripe or R2.
+
+### Selection UI
+
+When an album has at least one `testReady` track, the purchase panel offers
+a choice: **Buy Full Album** or **Select Individual Tracks**. The full-album
+mode is untouched by this phase — same format selector, same Stripe test
+Checkout, same ZIP fulfillment.
+
+Individual-track mode lists every track. Eligible tracks get a native
+checkbox with a real label inside a `fieldset`/`legend`; ineligible tracks
+stay visible, carry no control, and say "Album only" or "Not yet available
+separately". The count and running total update in a polite live region.
+Continue is disabled with an empty selection and, in this phase, only states
+that track checkout is not connected yet.
+
+Selecting tracks never touches preview playback, and playing a preview never
+changes the selection — the two live in different components and share no
+state. Switching modes cannot start a payment.
+
+### Price presentation
+
+Prices are held and added as **integer minor units** and formatted once, at
+the display boundary, with `Intl.NumberFormat`. A missing amount displays as
+"Price TBA" or no total — never `$0.00`. A mixed-currency selection shows no
+total and would be refused by the trusted resolver. The displayed total is
+informational; the server's own resolution is authoritative. No tax,
+discount, or processing surcharge is added anywhere.
+
+### Track diagnostic
+
+```bash
+pnpm commerce:diagnose-tracks            # configuration only, no network
+pnpm commerce:diagnose-tracks -- connect # adds bounded read-only R2 HEAD probes
+```
+
+The connectivity argument is the bare word `connect`, not `--connect`: the
+Sanity CLI that runs these scripts rejects unknown `--flags` before the
+script starts, which is why `pnpm audio:diagnose -- check` and
+`pnpm content:preflight -- production` take the same form. (`pnpm
+commerce:diagnose -- --connect`, documented above for the album-format
+diagnostic, hits exactly this and fails at the CLI — a pre-existing
+mismatch in that older script, untouched by Phase 11A.)
+
+Reports per track: album slug, track ID, a bounded label, whether individual
+sale is on, whether a Stripe Price and a private audio object are configured,
+download enabled, amount configured, currency, audio type, verification,
+readiness, and a safe reason. It **never prints** a full Stripe ID, an object
+key, a private filename, an internal note, or a secret; object keys are
+masked even in connectivity mode. The default mode needs no track files to
+exist — an album with no individual sales reports every track as
+`unavailable`, which is the expected state today.
+
+### Test-audio workflow for paid tracks
+
+Do this *after* Phase 11A, when you want to exercise the flow. Two harmless
+files are enough.
+
+1. **Generate two harmless audio files.** `pnpm audio:test-clip` produces a
+   generated tone; convert to `.flac`/`.mp3` or use any dummy audio you own.
+   Never use real copyrighted music, and never reuse the public preview clip
+   as the paid asset — the preflight blocks that in every mode.
+2. **Upload them to the private R2 bucket** by hand:
+   `albums/the-long-room/tracks/01-test-track.flac` and `02-test-track.flac`
+   (or the MP3 equivalents). Nothing in this repository uploads automatically.
+3. **Record the content type** (`audio/flac` or `audio/mpeg`).
+4. **Record the byte size** of each object.
+5. **Create two Stripe test Products and Prices**, one per track.
+6. **Enter the mappings in Sanity** under each track's Individual sale group.
+7. **Publish** the album.
+8. **Run `pnpm commerce:diagnose-tracks`.**
+9. **Confirm `readiness=testReady`** for both tracks.
+
+Generated or borrowed audio is git-ignored (`/test-audio/`); real artist
+audio must never be committed.
+
+### Phase 11A boundaries
+
+Built: content model, stable identity, public/private contracts, readiness
+resolver, trusted single-track lookup, trusted multi-track selection
+resolver, purchase-mode and selection UI, price presentation, the track
+diagnostic, preflight integration, tests, and this documentation.
+
+Not built, on purpose:
+
+- **Phase 11B — multi-line Checkout.** A `POST` endpoint accepting
+  `{ albumSlug, selectedTrackIds }`, calling `resolveTrustedTrackSelection`,
+  and creating one Stripe test Checkout Session with one line item per track.
+- **Phase 11C — per-track fulfillment.** Verifying the paid Session,
+  resolving each purchased track's private object, and issuing one
+  short-lived presigned URL per track (one Download button each).
+
+No track Checkout Session is created, no track download is delivered, no
+presigned URL is generated, and no live payment is enabled anywhere in this
+phase.
+
+### Real-content migration checklist
+
+Before individual-track sales can be real:
+
+1. Replace every test object with the real full-quality master for that track.
+2. Re-record each object's content type and byte size.
+3. Replace test Stripe Products and Prices with live-mode ones (which also
+   requires the live Stripe activation this project has deliberately not done).
+4. Confirm each track's ID is final — changing one after a sale breaks the
+   mapping to what was bought.
+5. Set every track's **Commerce verification status** to *Verified*.
+6. Confirm no object key or filename still reads as test/dummy/sample.
+7. Run `pnpm commerce:diagnose-tracks` and `pnpm content:preflight --
+   production`, and clear every blocker.
+
 ## Public audio previews
 
 Phase 8. Short promotional clips that anyone can play from the home page and
@@ -2067,6 +2331,11 @@ Not implemented, and explicitly out of scope for the current phase:
 - Customer accounts, account-based purchase history, and a durable order
   database — Phase 7D's entitlement model is the paid Stripe Session itself,
   not a database row (see "V1 Session-based entitlement model" above)
+- Individual-track **payment and fulfillment** — Phase 11A built the content
+  model, trusted resolvers, and selection UI only (see [Phase 11A
+  boundaries](#phase-11a-boundaries)); the multi-line Checkout Session
+  (11B) and per-track presigned downloads (11C) are not implemented
+- A cross-album cart, a persistent cart, or a cart page of any kind
 - Commerce email of any kind, including resend-download and receipt emails
   (the Resend integration added in Phase 9 serves the contact form only)
 - Durable webhook event-id deduplication (requires a persistent store)
@@ -2124,6 +2393,8 @@ pnpm sanity:typegen           # regenerate sanity.types.ts
 pnpm sanity:seed              # dry run only by default — see Seed workflow
 pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
 pnpm commerce:diagnose -- --connect  # adds read-only Stripe/R2 connectivity probes
+pnpm commerce:diagnose-tracks # individual-track commerce report — see Individual-track commerce
+pnpm commerce:diagnose-tracks -- connect  # adds bounded read-only R2 HEAD probes
 pnpm commerce:r2-download-test -- --album the-long-room --format digital  # R2 presigned-download proof
 pnpm commerce:preflight -- test  # production-readiness diagnostic — see "pnpm commerce:preflight" above
 pnpm audio:diagnose           # public preview-audio report — see Public audio previews

@@ -8,6 +8,8 @@ import { isPhysicalFormat } from "@/data/albums";
 import type { Album, AlbumFormat } from "@/data/types";
 import { FormatSelector } from "./FormatSelector";
 import { QuantityStepper } from "./QuantityStepper";
+import { TrackSelector } from "./TrackSelector";
+import { isSelectableTrack, useTrackSelection } from "./useTrackSelection";
 
 const CHECKOUT_ERROR_MESSAGE = "Something went wrong starting checkout. Please try again.";
 
@@ -19,7 +21,15 @@ const CHECKOUT_ERROR_MESSAGE = "Something went wrong starting checkout. Please t
  * `commerceReadiness` is `"testReady"`, submits only `{ albumSlug, formatId }`
  * to `POST /api/checkout` and redirects to Stripe-hosted test Checkout — see
  * `src/app/api/checkout/route.ts` for everything trusted server-side.
+ *
+ * When the album has at least one individually purchasable track, the panel
+ * additionally offers a purchase MODE: the whole album, or a selection of
+ * tracks. The two are mutually exclusive — V1 has no combined album-plus-
+ * tracks Checkout Session, and no cart. Switching modes changes nothing
+ * server-side and can never start a payment; the full-album flow above is
+ * untouched by it.
  */
+type PurchaseMode = "album" | "tracks";
 export function PurchasePanel({
   album,
   cancelled = false,
@@ -35,6 +45,14 @@ export function PurchasePanel({
   );
   const [quantity, setQuantity] = useState(1);
   const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "pending" | "error">("idle");
+  const [mode, setMode] = useState<PurchaseMode>("album");
+
+  // The selection hook is always mounted so its album-change reset runs, but
+  // the mode switch only appears when there is something to select.
+  const trackSelection = useTrackSelection(album.slug, album.tracks);
+  const tracksPurchasable =
+    album.availability === "available" && album.tracks.some(isSelectableTrack);
+  const trackMode = tracksPurchasable && mode === "tracks";
 
   const selected = album.formats.find((format) => format.id === formatId);
   const purchasable = album.availability === "available" && album.formats.length > 0;
@@ -96,87 +114,135 @@ export function PurchasePanel({
     <div className={cn("border border-sand bg-cream p-[26px]", className)}>
       <div className="flex flex-wrap items-baseline gap-[14px]">
         <span className="font-display text-[36px] leading-none md:text-[44px]">
-          {selected ? `$${selected.price.toFixed(2)}` : "Price TBA"}
+          {trackMode
+            ? (trackSelection.totalDisplay ?? "Select tracks")
+            : selected
+              ? `$${selected.price.toFixed(2)}`
+              : "Price TBA"}
         </span>
         <Meta className="text-graphite" size="base">
-          {selected ? selected.label : "Details to follow"}
+          {trackMode
+            ? `${trackSelection.count} selected`
+            : selected
+              ? selected.label
+              : "Details to follow"}
         </Meta>
       </div>
 
-      {purchasable && album.formats.length > 0 ? (
-        <div className="mt-[20px]">
-          <FormatSelector
-            formats={album.formats}
-            onSelect={onSelectFormat}
-            selectedId={selected?.id ?? album.formats[0].id}
-          />
+      {tracksPurchasable ? (
+        <div
+          aria-label="Choose what to buy"
+          className="mt-[20px] flex flex-wrap gap-[10px]"
+          role="group"
+        >
+          {(
+            [
+              ["album", "Buy Full Album"],
+              ["tracks", "Select Individual Tracks"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              aria-pressed={mode === value}
+              className={cn(
+                "cursor-pointer border px-[20px] py-[13px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap uppercase transition-colors duration-200",
+                mode === value
+                  ? "border-stage-blue bg-stage-blue text-cream"
+                  : "border-sand bg-transparent text-ink hover:border-ink",
+              )}
+              key={value}
+              onClick={() => setMode(value)}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
         </div>
       ) : null}
 
-      <div className="mt-[22px] flex flex-wrap items-end gap-[16px]">
-        {showQuantity ? (
-          <QuantityStepper onChange={setQuantity} value={quantity} />
-        ) : null}
+      {trackMode ? (
+        <TrackSelector
+          className="mt-[20px]"
+          selection={trackSelection}
+          tracks={album.tracks}
+        />
+      ) : (
+        <>
+          {purchasable && album.formats.length > 0 ? (
+            <div className="mt-[20px]">
+              <FormatSelector
+                formats={album.formats}
+                onSelect={onSelectFormat}
+                selectedId={selected?.id ?? album.formats[0].id}
+              />
+            </div>
+          ) : null}
 
-        {album.availability === "soldOut" ? (
-          <Button className="min-w-[220px] flex-1" disabled size="xl">
-            Sold Out
-          </Button>
-        ) : album.availability === "comingSoon" ? (
-          <Button className="min-w-[220px] flex-1" disabled size="xl">
-            Coming Soon
-          </Button>
-        ) : isDigitalSelected ? (
-          <Button
-            aria-busy={checkoutStatus === "pending"}
-            className="min-w-[220px] flex-1"
-            disabled={!digitalCheckoutEnabled || checkoutStatus === "pending"}
-            onClick={handleBuyDigital}
-            size="xl"
-          >
-            {checkoutStatus === "pending" ? "Starting checkout…" : "Buy Album"}
-          </Button>
-        ) : purchaseEnabled && album.purchase.href ? (
-          <Button
-            className="min-w-[220px] flex-1"
-            external
-            href={album.purchase.href}
-            size="xl"
-          >
-            Buy Album
-          </Button>
-        ) : (
-          <Button className="min-w-[220px] flex-1" disabled size="xl">
-            Buy Album
-          </Button>
-        )}
-      </div>
+          <div className="mt-[22px] flex flex-wrap items-end gap-[16px]">
+            {showQuantity ? (
+              <QuantityStepper onChange={setQuantity} value={quantity} />
+            ) : null}
 
-      {isDigitalSelected && cancelled ? (
-        <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="status">
-          Checkout was cancelled — no payment was completed. You can try again anytime.
-        </p>
-      ) : null}
+            {album.availability === "soldOut" ? (
+              <Button className="min-w-[220px] flex-1" disabled size="xl">
+                Sold Out
+              </Button>
+            ) : album.availability === "comingSoon" ? (
+              <Button className="min-w-[220px] flex-1" disabled size="xl">
+                Coming Soon
+              </Button>
+            ) : isDigitalSelected ? (
+              <Button
+                aria-busy={checkoutStatus === "pending"}
+                className="min-w-[220px] flex-1"
+                disabled={!digitalCheckoutEnabled || checkoutStatus === "pending"}
+                onClick={handleBuyDigital}
+                size="xl"
+              >
+                {checkoutStatus === "pending" ? "Starting checkout…" : "Buy Album"}
+              </Button>
+            ) : purchaseEnabled && album.purchase.href ? (
+              <Button
+                className="min-w-[220px] flex-1"
+                external
+                href={album.purchase.href}
+                size="xl"
+              >
+                Buy Album
+              </Button>
+            ) : (
+              <Button className="min-w-[220px] flex-1" disabled size="xl">
+                Buy Album
+              </Button>
+            )}
+          </div>
 
-      {isDigitalSelected && checkoutStatus === "error" ? (
-        <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
-          {CHECKOUT_ERROR_MESSAGE}
-        </p>
-      ) : null}
+          {isDigitalSelected && cancelled ? (
+            <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="status">
+              Checkout was cancelled — no payment was completed. You can try again anytime.
+            </p>
+          ) : null}
 
-      <Meta className="mt-[16px] block text-graphite" size="base" tracking="tight">
-        {album.availability === "soldOut"
-          ? "This pressing has sold out."
-          : album.availability === "comingSoon"
-            ? "Release date and pricing to be announced."
-            : isDigitalSelected
-              ? digitalCheckoutEnabled
-                ? "You'll complete this test purchase on Stripe's secure checkout."
-                : (digitalNote ?? "Online purchasing will be available at launch.")
-              : purchaseEnabled
-                ? "Purchases are completed on the artists' storefront."
-                : "Online purchasing will be available at launch."}
-      </Meta>
+          {isDigitalSelected && checkoutStatus === "error" ? (
+            <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
+              {CHECKOUT_ERROR_MESSAGE}
+            </p>
+          ) : null}
+
+          <Meta className="mt-[16px] block text-graphite" size="base" tracking="tight">
+            {album.availability === "soldOut"
+              ? "This pressing has sold out."
+              : album.availability === "comingSoon"
+                ? "Release date and pricing to be announced."
+                : isDigitalSelected
+                  ? digitalCheckoutEnabled
+                    ? "You'll complete this test purchase on Stripe's secure checkout."
+                    : (digitalNote ?? "Online purchasing will be available at launch.")
+                  : purchaseEnabled
+                    ? "Purchases are completed on the artists' storefront."
+                    : "Online purchasing will be available at launch."}
+          </Meta>
+        </>
+      )}
     </div>
   );
 }

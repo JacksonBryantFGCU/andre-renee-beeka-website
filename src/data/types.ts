@@ -7,6 +7,7 @@
  * never on the placeholder modules directly, so the swap requires no UI changes.
  */
 import type { CommerceReadinessState } from "@/commerce/types";
+import type { PublicTrackCommerce } from "@/commerce/track-types";
 
 /* -------------------------------------------------------------------------- */
 /* Verification                                                                */
@@ -175,6 +176,20 @@ export interface Track {
   previewApproxSeconds?: number;
   /** Whether the artists have confirmed the clip is cleared for publication. */
   previewVerification?: VerificationStatus;
+  /**
+   * Public-safe summary of this track's individual-purchase readiness,
+   * computed server-side by `src/commerce/track-readiness.ts`.
+   *
+   * Independent of everything above it: a track can be playable and
+   * unsellable, or sellable and unplayable. The preview clip is a public
+   * marketing excerpt; the paid track is a private full-quality file that
+   * never appears in this contract. Carries no Stripe/R2 identifiers, no
+   * filename, and no file information — see `src/commerce/track-types.ts`.
+   *
+   * Absent on albums normalized from a catalogue summary, which carries no
+   * track payload at all.
+   */
+  commerce?: PublicTrackCommerce;
 }
 
 export interface AlbumCredits extends Verifiable {

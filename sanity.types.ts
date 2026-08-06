@@ -365,6 +365,18 @@ export type Track = {
   previewExternalUrl?: string;
   previewLabel?: string;
   previewApproxSeconds?: number;
+  individualSaleEnabled?: boolean;
+  stripePriceId?: string;
+  stripeProductId?: string;
+  unitAmount?: number;
+  currency?: "usd";
+  r2ObjectKey?: string;
+  downloadFilename?: string;
+  contentType?: "audio/flac" | "audio/mpeg";
+  approxFileSizeBytes?: number;
+  downloadEnabled?: boolean;
+  commerceVerificationStatus?: "unverified" | "verified";
+  internalFulfillmentNote?: string;
   verification?: Verification;
 };
 
@@ -691,7 +703,7 @@ export type ARTIST_PROFILES_QUERY_RESULT = Array<{
 
 // Source: src/sanity/lib/queries.ts
 // Variable: FEATURED_ALBUM_QUERY
-// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type FEATURED_ALBUM_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -747,6 +759,17 @@ export type FEATURED_ALBUM_QUERY_RESULT = {
     previewExternalUrl: string | null;
     previewLabel: string | null;
     previewApproxSeconds: number | null;
+    individualSaleEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    currency: "usd" | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType: "audio/flac" | "audio/mpeg" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;
@@ -923,7 +946,7 @@ export type ALBUM_SLUGS_QUERY_RESULT = Array<string | null>;
 
 // Source: src/sanity/lib/queries.ts
 // Variable: ALBUM_BY_SLUG_QUERY
-// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type ALBUM_BY_SLUG_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -979,6 +1002,17 @@ export type ALBUM_BY_SLUG_QUERY_RESULT = {
     previewExternalUrl: string | null;
     previewLabel: string | null;
     previewApproxSeconds: number | null;
+    individualSaleEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    currency: "usd" | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType: "audio/flac" | "audio/mpeg" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;

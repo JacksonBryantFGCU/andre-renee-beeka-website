@@ -13,6 +13,7 @@
     "sanity:seed": "sanity exec scripts/seed.ts --with-user-token",
     "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts",
     "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts",
+    "commerce:diagnose-tracks": "sanity exec scripts/commerce-diagnose-tracks.ts",
     "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts",
     "commerce:preflight": "sanity exec scripts/commerce-preflight.ts",
     "audio:diagnose": "sanity exec scripts/audio-diagnose.ts",

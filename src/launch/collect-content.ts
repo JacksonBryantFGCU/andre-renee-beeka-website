@@ -20,6 +20,7 @@ import {
   getPressEntries,
   getSiteSettings,
 } from "@/content";
+import { collectTrackCommerceAudits } from "@/commerce/track-lookup-core";
 import type { Album } from "@/data/types";
 import { isSanityConfigured } from "@/sanity/lib/env-check";
 import {
@@ -31,11 +32,14 @@ import {
   evaluateSiteReadiness,
 } from "./content-readiness";
 import type { Finding, PreflightMode } from "./findings";
+import { evaluateTrackCommerceReadiness } from "./track-commerce-readiness";
 
 export interface CollectedContent {
   findings: Finding[];
   /** Whether any published album has a track a visitor can actually play. */
   hasPlayablePreview: boolean;
+  /** How many tracks across the catalogue are offered for individual purchase. */
+  tracksOfferedIndividually: number;
   counts: {
     albums: number;
     artists: number;
@@ -61,15 +65,19 @@ async function readAlbumDetails(): Promise<Album[]> {
 }
 
 export async function collectContentFindings(mode: PreflightMode): Promise<CollectedContent> {
-  const [site, summaries, albums, artists, collaborations, gallery, press] = await Promise.all([
-    getSiteSettings(),
-    getAlbums(),
-    readAlbumDetails(),
-    getArtists(),
-    getCollaborations(),
-    getGalleryCollections(),
-    getPressEntries(),
-  ]);
+  const [site, summaries, albums, artists, collaborations, gallery, press, trackAudits] =
+    await Promise.all([
+      getSiteSettings(),
+      getAlbums(),
+      readAlbumDetails(),
+      getArtists(),
+      getCollaborations(),
+      getGalleryCollections(),
+      getPressEntries(),
+      // Sanitized booleans only — the private track configuration is read and
+      // discarded inside the commerce layer. See `collectTrackCommerceAudits`.
+      collectTrackCommerceAudits(),
+    ]);
 
   const findings: Finding[] = [
     ...evaluateSiteReadiness(
@@ -93,11 +101,13 @@ export async function collectContentFindings(mode: PreflightMode): Promise<Colle
     ...evaluateGalleryReadiness(gallery, mode),
     ...evaluatePressReadiness(press, mode),
     ...evaluateCollaborationReadiness(collaborations, mode),
+    ...evaluateTrackCommerceReadiness(trackAudits, mode),
   ];
 
   return {
     findings,
     hasPlayablePreview: albums.some((album) => album.tracks.some((track) => track.previewUrl)),
+    tracksOfferedIndividually: trackAudits.filter((audit) => audit.individualSaleEnabled).length,
     counts: {
       albums: albums.length,
       artists: artists.length,
