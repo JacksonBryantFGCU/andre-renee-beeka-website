@@ -13,7 +13,8 @@
     "sanity:seed": "sanity exec scripts/seed.ts --with-user-token",
     "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts",
     "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts",
-    "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts"
+    "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1103.0",
@@ -43,6 +44,7 @@
     "prettier": "^3.9.6",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.10"
   }
 }

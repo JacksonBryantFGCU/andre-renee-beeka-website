@@ -633,6 +633,107 @@ fulfillment, the customer-facing download endpoint, presigned links reaching
 a customer, any live payment, and any Product/Price creation or R2
 upload/delete through application code.
 
+### Phase 7C: Stripe test Checkout
+
+Phase 7C implements a Stripe-hosted **test-mode** Checkout flow for
+`testReady` digital formats. It does **not** implement the webhook, order
+fulfillment, or customer download delivery — see
+[Phase 7C boundaries](#phase-7c-boundaries) below.
+
+**Browser request contract.** `PurchasePanel` submits exactly this to
+`POST /api/checkout` when the selected format's `commerceReadiness` is
+`"testReady"`:
+
+```json
+{ "albumSlug": "the-long-room", "formatId": "digital" }
+```
+
+No pricing, product, R2, or redirect-destination field is ever accepted from
+the browser — see the reject list in `src/commerce/checkout-request.ts`
+(`.strict()` Zod schema; unknown properties are rejected outright, not
+ignored).
+
+**Server flow** (`src/app/api/checkout/route.ts`):
+
+1. Reject non-`application/json` content types and malformed JSON (400).
+2. Reject requests from an origin other than the canonical site origin —
+   `src/commerce/origin.ts` allows `http://localhost:3000` outside
+   production and the configured `NEXT_PUBLIC_SITE_URL` origin otherwise (403).
+3. Strictly validate the body shape (400).
+4. Run the same trusted commerce lookup Phase 7B built
+   (`getTrustedCommerceFormat`) — 404 for an unknown album/format, 409 when
+   the format isn't `testReady` (disabled, unconfigured, or physical), 503
+   if Sanity itself is unconfigured.
+5. Re-fetch the trusted Stripe Price from Stripe and verify it's active,
+   test-mode, one-time (not recurring), and that currency/amount/product
+   match the trusted Sanity record — see
+   `src/commerce/checkout-session.ts`. Any mismatch fails closed (502);
+   Stripe being unreachable at all returns 503.
+6. Create a Stripe Checkout Session (`mode: "payment"`, quantity fixed at 1,
+   the verified Price ID, safe metadata only) and return only its
+   Stripe-hosted URL.
+
+**Success and cancel URLs are server-built, never browser-supplied.** The
+success URL is fixed to `/purchase/success?session_id={CHECKOUT_SESSION_ID}`
+— the `{CHECKOUT_SESSION_ID}` token is Stripe's own template placeholder,
+substituted by Stripe at redirect time, never by this application. The
+cancel URL is built from the canonical origin plus the trusted (lookup-
+verified) album slug: `/albums/<slug>?checkout=cancelled`.
+
+**Why the success redirect is not fulfillment.** `/purchase/success`
+(`src/app/purchase/success/page.tsx`) is a Server Component that re-verifies
+the Checkout Session server-side via the reusable
+`src/commerce/session-verifier.ts` utility before rendering anything —
+session ID shape, test mode, `mode === "payment"`, metadata, the trusted
+lookup, line-item count, Price ID, currency, and amount must all match. Even
+on a fully verified `validPaid` outcome, the page shows no download button,
+no presigned URL, and no R2 key — only album title, amount paid, a link back
+to the album, and the explicit notice: "Test payment confirmed. Secure
+download fulfillment will be connected in the next phase." Reaching this URL
+with a valid `session_id` is not, by itself, proof of anything actionable —
+fulfillment is intentionally a separate phase (7D), and
+`session-verifier.ts` is written to be reused there (e.g. by a future
+webhook handler) rather than duplicated.
+
+**Cancel flow.** Stripe redirects a cancelled Checkout back to
+`/albums/<slug>?checkout=cancelled`. `PurchasePanel` reads that flag (passed
+down from the album page's `searchParams`) and shows a small, non-error
+notice — cancellation is not treated as an application error, and the query
+parameter never controls where the user is actually redirected (it's read,
+not used to build any URL).
+
+**Manual test-card procedure** (test mode only):
+
+1. `pnpm dev`, open `/albums/the-long-room`, select **Digital**.
+2. Click **Buy Album** — the button shows a loading state and is
+   protected against duplicate clicks while the request is in flight.
+3. On Stripe's hosted Checkout, use Stripe's test card `4242 4242 4242 4242`,
+   any future expiry, any CVC, any postal code.
+4. Confirm redirect to `/purchase/success` and the "Test payment confirmed"
+   state.
+5. Repeat and click "back"/cancel on Stripe's page instead — confirm return
+   to the album with the cancellation notice, no payment recorded.
+6. Confirm vinyl/CD formats never enable a Checkout request (Network tab
+   shows no `POST /api/checkout` call).
+7. Confirm the Stripe Dashboard (test mode) shows the resulting session/
+   payment activity, and that livemode is `false` throughout.
+
+No live payment path exists anywhere in this phase — see
+[Test-mode-only status](#test-mode-only-status) above, which Phase 7C
+inherits unchanged.
+
+### Phase 7C boundaries
+
+Not implemented in Phase 7C, deferred to Phase 7D:
+
+- The Stripe webhook route and `checkout.session.completed` processing
+- R2 link generation reaching a customer, and any download button
+- Purchase entitlement, an order database, or a customer account
+- Email delivery of any kind
+- Physical-format checkout, shipping, cart, quantity selection, promotion
+  codes, or automatic tax
+- Any live payment
+
 ## Current integration status
 
 - The public UI (all routes above) is complete and reads exclusively from
@@ -666,11 +767,11 @@ Not implemented, and explicitly out of scope for the current phase:
 
 - Wiring public pages to `src/content/` (Sanity) instead of `src/data/`
 - Draft-mode preview, Visual Editing, and the Presentation tool
-- Stripe Checkout Session creation, the Checkout redirect, and any live
-  payment (Phase 7A built the server-only foundation only — see
-  [Digital commerce architecture](#digital-commerce-architecture))
-- Stripe webhook route and signature verification
-- Customer download endpoint and presigned R2 download links
+- Stripe webhook route and signature verification (Phase 7C added
+  test-mode Checkout Session creation only — see
+  [Phase 7C: Stripe test Checkout](#phase-7c-stripe-test-checkout))
+- Customer download endpoint and presigned R2 download links reaching a
+  customer, and any live payment
 - Contact-form email delivery or storage
 - Authentication, customer accounts, order database
 - Analytics, newsletter signup
@@ -699,6 +800,7 @@ pnpm sanity:typegen           # regenerate sanity.types.ts
 pnpm sanity:seed              # dry run only by default — see Seed workflow
 pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
 pnpm commerce:r2-download-test -- --album the-long-room --format digital  # R2 presigned-download proof
+pnpm test                     # focused Checkout/session-verification tests (vitest)
 ```
 
 ## Known issues or warnings
