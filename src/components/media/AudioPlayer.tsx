@@ -3,24 +3,33 @@
 import { cn } from "@/lib/cn";
 import type { Track } from "@/data/types";
 import { SeekSlider } from "./SeekSlider";
-import { formatTime, useAudioPreview } from "./useAudioPreview";
+import { formatTime, previewButtonLabel } from "./preview-labels";
+import { useAudioPreview } from "./useAudioPreview";
 
 /**
  * Card presentation of the preview player: transport, now-playing line, seek
- * bar, and the track rows beneath. Playback comes entirely from
- * `useAudioPreview`, so one card owns one audio element.
+ * bar, and the track rows beneath.
+ *
+ * Playback comes entirely from `useAudioPreview`, which binds to the site's one
+ * shared audio engine — this card cannot overlap with the album page's track
+ * list or any other player.
+ *
+ * `featuredTrackId` is the album's editorially chosen opening preview; when it
+ * is absent the hook falls back to the lowest-numbered playable track.
  */
 export function AudioPlayer({
   tracks,
   albumTitle,
+  featuredTrackId,
   className,
 }: {
   tracks: Track[];
   albumTitle: string;
+  featuredTrackId?: string;
   className?: string;
 }) {
-  const player = useAudioPreview(tracks);
-  const { current, previewUrl, isPlaying } = player;
+  const player = useAudioPreview(tracks, { initialTrackId: featuredTrackId });
+  const { current, previewUrl, isPlaying, hasError } = player;
 
   if (!current) return null;
 
@@ -29,9 +38,12 @@ export function AudioPlayer({
       <div className="flex items-center gap-[20px]">
         <button
           aria-label={
-            previewUrl
-              ? `${isPlaying ? "Pause" : "Play"} preview of ${current.title}`
-              : `Preview of ${current.title} is not yet available`
+            hasError
+              ? `Retry preview of ${current.title}`
+              : previewButtonLabel(current.title, {
+                  playable: Boolean(previewUrl),
+                  playing: isPlaying,
+                })
           }
           className={cn(
             "flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[3px] border-0 text-[18px] transition-colors duration-200",
@@ -40,7 +52,7 @@ export function AudioPlayer({
               : "cursor-not-allowed bg-disabled-bg text-disabled-fg",
           )}
           disabled={!previewUrl}
-          onClick={player.toggle}
+          onClick={hasError ? player.retry : player.toggle}
           type="button"
         >
           <span aria-hidden="true">{isPlaying ? "❚❚" : "▶"}</span>
@@ -51,7 +63,7 @@ export function AudioPlayer({
             {current.title}
           </p>
           <p className="mt-[5px] font-meta text-[17px] tracking-[0.1em] text-smoke uppercase">
-            {albumTitle} · Preview ·{" "}
+            {albumTitle} · {current.previewLabel || "Preview"} ·{" "}
             <span className="text-cream-dim">
               {previewUrl ? formatTime(player.currentTime) : "--:--"} /{" "}
               {previewUrl && player.duration > 0
@@ -67,8 +79,8 @@ export function AudioPlayer({
         className="mt-[22px]"
         currentTime={player.currentTime}
         duration={player.duration}
-        onClick={player.onSeekClick}
         onKeyDown={player.onSeekKeyDown}
+        onSeek={player.onSeekPointer}
         progress={player.progress}
       />
 
@@ -97,11 +109,10 @@ export function AudioPlayer({
                 {track.number}
               </span>
               <button
-                aria-label={
-                  playable
-                    ? `${rowPlaying ? "Pause" : "Play"} preview of ${track.title}`
-                    : `Preview of ${track.title} is not yet available`
-                }
+                aria-label={previewButtonLabel(track.title, {
+                  playable,
+                  playing: rowPlaying,
+                })}
                 className={cn(
                   "flex h-[38px] w-[38px] flex-none items-center justify-center border text-[12px] transition-colors duration-200",
                   playable

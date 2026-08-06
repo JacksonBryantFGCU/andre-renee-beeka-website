@@ -73,10 +73,17 @@ const albumDetailFields = /* groq */ `{
   },
   availability,
   featured,
+  featuredPreviewTrackId,
+  // Preview clips are PUBLIC promotional assets: the file URL is a plain
+  // Sanity CDN URL the browser fetches directly. Nothing about the paid
+  // package (r2ObjectKey, downloadFilename) is projected here, and the two
+  // must never be crossed — see src/content/normalize/preview.ts.
   tracks[]{
     id, trackNumber, title, duration, previewEnabled,
     "previewFileUrl": previewFile.asset->url,
     previewExternalUrl,
+    previewLabel,
+    previewApproxSeconds,
     verification ${verificationFields}
   },
   credits[]{

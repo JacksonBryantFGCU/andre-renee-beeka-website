@@ -170,18 +170,15 @@ square) so a swapped image can't distort the layout.
 
 ### Adding album preview audio
 
-Tracks carry `hasPreview: boolean` and `previewUrl: string | null` in
-`src/data/albums.ts`. Every `previewUrl` currently ships `null`, so the
-player renders those tracks as unavailable rather than faking playback.
+Preview clips are managed in Sanity, not in this repository. See
+[Public audio previews](#public-audio-previews) for the content model, the
+Studio upload steps, the recommended clip specification, and the
+`pnpm audio:diagnose` diagnostic.
 
-To enable a 90-second preview for a track:
-
-1. Drop the audio file into `public/audio/previews/`.
-2. Set that track's `previewUrl` to the matching path, e.g.
-   `"/audio/previews/the-long-room.mp3"`.
-
-No other change is needed — `src/components/media/AudioPlayer.tsx` and
-`useAudioPreview.ts` pick up the URL automatically.
+The placeholder tracks in `src/data/albums.ts` still carry
+`hasPreview: boolean` and `previewUrl: string | null`; every `previewUrl`
+ships `null`, so those tracks render as unavailable rather than faking
+playback. That fallback data is only used when Sanity is unconfigured.
 
 ## Prototype-only behavior
 
@@ -1133,9 +1130,15 @@ A new read-only, non-mutating diagnostic (`scripts/commerce-preflight.ts`)
 for pre-deployment/pre-launch gating:
 
 ```bash
-pnpm commerce:preflight -- --mode test
-pnpm commerce:preflight -- --mode live
+pnpm commerce:preflight -- test
+pnpm commerce:preflight -- live
 ```
+
+> The mode is a bare word, not a `--mode` flag. The Sanity CLI now rejects
+> unknown flags before an exec'd script starts, so the original
+> `-- --mode test` form fails with `Nonexistent flag: --mode`. The script
+> still accepts `--mode test` for the day flag passthrough returns; nothing
+> else about the diagnostic changed.
 
 It reports (never printing a secret, a full key, a full site URL, a Price
 ID, an R2 object key, or a presigned URL): the runtime environment; whether
@@ -1230,6 +1233,235 @@ instructions, absent a clear security/correctness blocker:
   this system, or reasonably addable to it, prevents that after the fact.
 - Stripe remains the authoritative payment record for this application.
 
+## Public audio previews
+
+Phase 8. Short promotional clips that anyone can play from the home page and
+the album page. Managed entirely through Sanity.
+
+### Public previews vs. paid downloads
+
+These are two separate systems and must never be crossed.
+
+|                | Public preview clip | Paid full album |
+| -------------- | ------------------- | --------------- |
+| Stored in      | Sanity assets (`cdn.sanity.io`) | Private Cloudflare R2 bucket |
+| Reachable by   | Anyone, directly from the CDN | Only a verified paid Stripe Session, via a short-lived presigned URL |
+| Format         | MP3 excerpt, 30–90 s | Full-album ZIP |
+| Authorization  | None — it is marketing | `src/commerce/download-authorization.ts` |
+| Set in Studio  | Track → *Preview clip* tab | Album format → commerce fields |
+
+The preview system reads `previewFile` / `previewExternalUrl` and nothing
+else. It has no access to `r2ObjectKey`, `downloadFilename`, or any Stripe
+identifier: those are not projected into the preview query at all, and the
+R2 bucket remains private. Never upload a full song, a master, or an album
+package to a preview field, and never paste a presigned download URL into
+the external-URL field.
+
+### Content model
+
+On each **track** (`src/sanity/schemaTypes/objects/track.ts`):
+
+- **Preview enabled** — editorial intent. On its own it does **not** make a
+  track playable.
+- **Preview audio file** — the preferred source; an uploaded Sanity file asset.
+- **Preview external URL** — an alternative public `https` URL. Use one
+  source or the other; if both are set the uploaded file wins and Studio
+  warns.
+- **Preview label** — optional note shown to listeners, e.g. "Opening verse".
+- **Approximate preview length (seconds)** — an editorial estimate only.
+  Studio cannot read real audio duration from an upload, so this is never
+  auto-verified and is never used for seeking.
+- **Verification** — whether the artists have confirmed the excerpt is
+  approved and cleared.
+
+On each **album**: **Featured preview track ID** selects which track the
+home-page player opens on.
+
+A track is playable only when `previewEnabled` is true **and** a source
+resolves to a safe URL. Everything else — no preview planned, preview
+planned but no clip yet, an unusable URL — is an *unavailable* state, not an
+error: the row says "Preview unavailable", renders no play control, and the
+page builds and publishes normally. Previews are never required.
+
+### Recommended clip specification
+
+- 30–90 seconds
+- MP3 (M4A/AAC is tolerated; the schema warns)
+- 192–256 kbps
+- Normalized loudness, no long silence at either end
+- An approved excerpt only — never the full song
+
+WAV and FLAC are rejected as public preview formats: they are many times
+larger for no audible benefit on a preview, and a lossless master does not
+belong on a public CDN. Lossless files belong in the private paid package.
+
+### Studio upload steps
+
+1. Open `/studio` → **Album** → the album → **Tracks** → the track.
+2. Open the **Preview clip** tab.
+3. Turn on **Preview enabled**.
+4. Upload the MP3 into **Preview audio file** (or set **Preview external
+   URL** instead — not both).
+5. Optionally set **Preview label** and **Approximate preview length**.
+6. Set **Verification** to *Verified* once the artists have approved the
+   excerpt. An unverified clip still plays, so the diagnostic calls this out.
+7. Optionally set **Featured preview track ID** on the album to this track's
+   ID.
+8. **Publish** the album. Only published documents are ever queried.
+
+### Delivery and caching
+
+Preview audio is served **directly from the Sanity asset CDN** to the
+browser's audio element. Next.js never proxies, downloads, or optimizes it:
+there is no image-pipeline involvement (`next.config.ts` allow-lists
+`cdn.sanity.io/images/**` for `next/image` only), no server-side fetch of
+audio bytes, and no route that streams audio. Assets are immutable and
+content-addressed, so normal browser caching applies.
+
+Album-page HTML follows the same revalidation policy as the rest of the site
+(`src/content/fetch.ts`): 10 minutes in production, and `0` in development,
+so a newly published preview appears on the next reload while you are
+working.
+
+### Diagnostic
+
+```bash
+pnpm audio:diagnose                        # every album, content only, no network
+pnpm audio:diagnose -- the-long-room       # one album
+pnpm audio:diagnose -- the-long-room check # additionally HEAD each preview URL
+```
+
+Reports per track: preview enabled, source configured, source type, whether
+the URL is usable, verification state, public readiness, and a plain-language
+reason for any failure. It is read-only, prints only a URL's host and
+extension (never the full URL), makes no Stripe or R2 call, and performs no
+network request at all unless `check` is passed — in which case it issues
+bounded `HEAD` requests only (5 s timeout, 40 requests per run maximum) and
+never downloads a body.
+
+> Arguments are bare words, not flags. The installed Sanity CLI rejects
+> unknown `--flags` before an exec'd script starts but forwards plain
+> arguments. `pnpm commerce:preflight -- test` works for the same reason.
+
+### Test-audio workflow
+
+No audio — real or generated — is committed to this repository.
+
+```bash
+pnpm audio:test-clip
+```
+
+writes a synthesized chime to `test-audio/` (git-ignored): a few sine tones
+with a soft envelope, ~20 seconds, containing no music and nothing
+copyrighted. If `ffmpeg` is on `PATH` an MP3 is produced too; otherwise the
+WAV alone is fine for local playback testing and the script prints the
+conversion command.
+
+Then: upload it to one track via the Studio steps above, publish, run
+`pnpm audio:diagnose` to confirm `publicReady=true`, and test in the browser
+(see the manual procedure below).
+
+**Before launch:** clear the test clip from every track (delete the asset in
+the Preview audio file field), re-run `pnpm audio:diagnose` and confirm no
+track reports a test clip, then upload the artists' approved excerpts.
+
+### Playback behavior
+
+`src/components/media/audio-engine.ts` owns **one** `HTMLAudioElement` for
+the entire site, created lazily on first use. Player components bind to it
+through `useAudioPreview`, so:
+
+- Only one preview can ever play — starting a second stops the first, and
+  the first player's UI updates to match rather than showing a stale
+  "playing" control.
+- Nothing plays without a user gesture. There is no autoplay path in the
+  codebase.
+- Switching track resets progress and duration.
+- Unmounting (including navigating away) releases the element and stops
+  playback.
+- A failed clip sets a recoverable error state; pressing play again
+  re-attaches the source and retries. One failed track never affects
+  another.
+- A missing source is an *unavailable* state, never an error.
+
+### Accessibility
+
+- Every play control is a native `<button>` whose accessible name contains
+  the track title ("Play preview of Salt Air" / "Pause preview of Salt Air").
+- Tracks without a usable source expose no play control on the album page
+  and a disabled one in the home-page card — never an inert button that
+  looks live.
+- The seek control is a real ARIA slider: focusable, with
+  `aria-valuemin/max/now` and a spoken `aria-valuetext` ("0:30 of 1:30").
+  Arrows seek 5 s, PageUp/PageDown 10 s, Home/End jump to the ends. Pointer
+  events cover mouse, pen and touch, with `touch-action: pan-y` so vertical
+  page scrolling still works from the bar.
+- Loading, ended, error, and unavailable states are announced through a
+  single `role="status"` live region. Elapsed time is deliberately **not**
+  announced — a per-second live region would make the page unusable with a
+  screen reader.
+- Error copy is generic by design: it never contains a URL, a media error
+  code, or a browser message.
+- Focus styling comes from the global `:focus-visible` rule in
+  `src/app/globals.css`. The player never steals focus.
+- The seek control keeps its place in the focus order while a clip loads,
+  rather than appearing and disappearing.
+
+### Known browser limitations
+
+- Duration is unknown until the browser reports metadata, so the seek bar is
+  inert and times show `--:--` for a moment after pressing play. Seeking is
+  refused rather than guessed during that window.
+- iOS Safari will not load audio metadata until a user gesture, so a clip's
+  duration may only appear after the first play rather than on page load.
+- Mobile browsers route preview audio through the ringer/media volume; there
+  is no in-page volume control, because the design has none and the OS
+  control is the one users expect.
+- Autoplay is blocked by every modern browser. This is not worked around —
+  playback always starts from a tap or click.
+
+### Manual browser-test procedure
+
+Automated tests cover the engine, the resolver, the seek maths, and the
+accessible copy, but not a real browser. Run this once a clip is uploaded:
+
+1. `pnpm audio:test-clip` and upload the MP3 (or WAV) to **one** track via
+   the Studio steps above. Publish the album.
+2. `pnpm audio:diagnose` — confirm that track reports `publicReady=true`.
+3. `pnpm dev`, then open the album page (`/albums/the-long-room`).
+4. Press that track's play control. Audio starts; the label becomes
+   "Pause preview of …"; time and the progress bar advance.
+5. Press it again. Playback pauses; pressing play resumes from the same
+   position, not from zero.
+6. Drag the seek bar forward and back. Position follows the pointer and
+   clamps at both ends.
+7. Attach the clip to a second track, publish, reload, and start it while
+   the first is playing. The first must stop, and its control must return to
+   "Play preview of …".
+8. Keyboard only: Tab to a play control, activate with Enter and Space; Tab
+   to the seek bar and use ArrowLeft/Right (5 s), PageUp/PageDown (10 s),
+   Home and End.
+9. Narrow the viewport to 320px. Controls stay reachable, long titles wrap
+   onto their own line, and nothing overlaps the transport.
+10. Open the home page and check the album player there behaves the same,
+    and that navigating away stops playback.
+11. Clear the clip from a track and republish — the row must read "Preview
+    unavailable" with no play control, and no error.
+12. Set that track's **Preview external URL** to a valid-looking but
+    non-existent `https` URL and republish — pressing play must show
+    "This preview could not be loaded. Select play to try again.", pressing
+    play again must retry, and the other track must still play normally.
+13. Confirm commerce is unaffected: complete a test Checkout and download
+    the album ZIP (see [Manual webhook and download test
+    procedure](#manual-webhook-and-download-test-procedure)).
+
+### Real audio still required
+
+Every preview field is empty. The site currently reports "preview
+unavailable" for every track, which is the correct and honest state. Before
+launch the artists must supply approved MP3 excerpts, and each clip's
+**Verification** must be set to *Verified*.
+
 ## Current integration status
 
 - The public UI (all routes above) is complete and reads exclusively from
@@ -1252,7 +1484,9 @@ instructions, absent a clear security/correctness blocker:
 - Confirmed donation-commitment terms and tax-statement wording (legal
   review required before publication).
 - Real social/streaming URLs.
-- 90-second preview audio files, if the artists want track previews live.
+- Approved MP3 preview excerpts (30–90 s), uploaded per track in Studio, if
+  the artists want track previews live — see
+  [Public audio previews](#public-audio-previews). Nothing is uploaded yet.
 - Real press URLs for any story currently marked "not yet available."
 - A live Sanity project (env vars in `.env.local`) and a seeded/populated
   dataset before page-wiring can be tested end-to-end.
@@ -1322,8 +1556,11 @@ pnpm sanity:seed              # dry run only by default — see Seed workflow
 pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
 pnpm commerce:diagnose -- --connect  # adds read-only Stripe/R2 connectivity probes
 pnpm commerce:r2-download-test -- --album the-long-room --format digital  # R2 presigned-download proof
-pnpm commerce:preflight -- --mode test  # production-readiness diagnostic — see "pnpm commerce:preflight" above
-pnpm test                     # focused Checkout/webhook/fulfillment tests (vitest)
+pnpm commerce:preflight -- test  # production-readiness diagnostic — see "pnpm commerce:preflight" above
+pnpm audio:diagnose           # public preview-audio report — see Public audio previews
+pnpm audio:diagnose -- check  # adds bounded read-only HEAD probes of each preview URL
+pnpm audio:test-clip          # generate a harmless local test clip (git-ignored)
+pnpm test                     # focused Checkout/webhook/fulfillment/preview tests (vitest)
 ```
 
 ### Stripe CLI local setup (webhook testing)
@@ -1475,8 +1712,8 @@ checklist item, not a claim that it has already passed.
 | Local Stripe CLI | `stripe listen --forward-to localhost:3000/api/stripe/webhook` delivers successfully |
 | Preview webhook | A Stripe Dashboard test webhook endpoint pointed at a preview URL delivers successfully with that preview's own secret |
 | Production webhook | A Stripe Dashboard webhook endpoint pointed at the production URL delivers successfully with the production secret |
-| Test-mode environment | `pnpm commerce:preflight -- --mode test` reports `READY` (or only expected warnings) |
-| Live-mode environment | `pnpm commerce:preflight -- --mode live` reports every blocking gap truthfully before any live key is added |
+| Test-mode environment | `pnpm commerce:preflight -- test` reports `READY` (or only expected warnings) |
+| Live-mode environment | `pnpm commerce:preflight -- live` reports every blocking gap truthfully before any live key is added |
 
 ## Phase 7F launch checklist
 
@@ -1510,7 +1747,7 @@ codebase except where noted.
     URL's `/api/stripe/webhook`).
 19. Add webhook signing secret (from step 18, into the production
     environment — distinct from every preview's, see ".env.example").
-20. Run `pnpm commerce:preflight -- --mode live` against the deployed
+20. Run `pnpm commerce:preflight -- live` against the deployed
     production environment and resolve every blocking reason.
 21. Perform one controlled real purchase.
 22. Confirm payout and Stripe record.

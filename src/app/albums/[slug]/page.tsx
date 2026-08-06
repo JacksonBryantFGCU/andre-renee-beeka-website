@@ -178,7 +178,10 @@ export default async function AlbumPage({
                     ? `${availablePreviews} previews`
                     : `${plannedPreviews} previews planned`}
                 </Meta>
-                <TrackList tracks={album.tracks} />
+                <TrackList
+                  featuredTrackId={album.featuredPreviewTrackId}
+                  tracks={album.tracks}
+                />
               </>
             ) : (
               <Meta className="block text-smoke" size="base">
