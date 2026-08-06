@@ -67,6 +67,15 @@ export function isValidContentType(value: string | null | undefined): value is s
  */
 export const PRESIGN_EXPIRATION_BOUNDS = { minSeconds: 60, maxSeconds: 900 } as const;
 
+/**
+ * A generous ceiling on a digital-download object's size, used only to
+ * reject an implausibly large object as a probable misconfiguration (e.g.
+ * an object key accidentally pointing at the wrong file). Not a real-world
+ * album-size expectation — a multi-format lossless box set could plausibly
+ * approach it — just a sanity backstop, not a precise validation.
+ */
+export const MAX_REASONABLE_DOWNLOAD_OBJECT_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
+
 /** Applied when no expiration is requested, or the request is missing/invalid. */
 export const DEFAULT_PRESIGN_EXPIRATION_SECONDS = 300;
 

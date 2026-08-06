@@ -209,4 +209,64 @@ describe("authorizeDigitalDownload", () => {
       contentType: "application/zip",
     });
   });
+
+  it("rejects a zero-byte R2 object", async () => {
+    verifyCheckoutSessionMock.mockResolvedValue(validPaidOutcome);
+    getTrustedCommerceFormatMock.mockResolvedValue(trustedLookupOk);
+    getObjectMetadataMock.mockResolvedValue({ ok: true, contentType: "application/zip", contentLength: 0 });
+
+    const result = await authorizeDigitalDownload("cs_test_abc123");
+    expect(result).toEqual({ ok: false, reason: "objectMetadataMismatch" });
+  });
+
+  it("rejects an implausibly large R2 object", async () => {
+    verifyCheckoutSessionMock.mockResolvedValue(validPaidOutcome);
+    getTrustedCommerceFormatMock.mockResolvedValue({
+      ok: true,
+      lookup: {
+        ...trustedLookupOk.lookup,
+        fulfillment: { ...trustedLookupOk.lookup.fulfillment, approxFileSizeBytes: undefined },
+      },
+    });
+    getObjectMetadataMock.mockResolvedValue({
+      ok: true,
+      contentType: "application/zip",
+      contentLength: 3 * 1024 * 1024 * 1024, // 3 GiB, over the 2 GiB backstop
+    });
+
+    const result = await authorizeDigitalDownload("cs_test_abc123");
+    expect(result).toEqual({ ok: false, reason: "objectMetadataMismatch" });
+  });
+
+  it("Policy B: authorizes a historical paid session even when its charged amount/currency differ from the current trusted price", async () => {
+    // The Sanity price for this format changed after the Session was paid
+    // (2200 -> 2500). Fulfillment must not care — see "Historical Price
+    // policy" in the README.
+    verifyCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaid",
+      albumSlug: "the-long-room",
+      formatId: "digital",
+      amountTotal: 2200,
+      currency: "usd",
+    });
+    getTrustedCommerceFormatMock.mockResolvedValue({
+      ok: true,
+      lookup: {
+        ...trustedLookupOk.lookup,
+        price: { priceId: "price_new", productId: "prod_new", unitAmount: 2500, currency: "usd" },
+      },
+    });
+    getObjectMetadataMock.mockResolvedValue({ ok: true, contentType: "application/zip", contentLength: 1207 });
+
+    const result = await authorizeDigitalDownload("cs_test_abc123");
+
+    expect(result).toEqual({
+      ok: true,
+      albumSlug: "the-long-room",
+      formatId: "digital",
+      objectKey: "albums/the-long-room/the-long-room-test-download.zip",
+      downloadFilename: "the-long-room.zip",
+      contentType: "application/zip",
+    });
+  });
 });

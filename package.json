@@ -14,6 +14,7 @@
     "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts",
     "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts",
     "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts",
+    "commerce:preflight": "sanity exec scripts/commerce-preflight.ts",
     "test": "vitest run"
   },
   "dependencies": {

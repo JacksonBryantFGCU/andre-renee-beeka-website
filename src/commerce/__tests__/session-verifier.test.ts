@@ -1,33 +1,12 @@
+import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommerceConfigError } from "../errors";
-import type { TrustedCommerceLookup } from "../types";
 
-const { getStripeClientMock, getTrustedCommerceFormatMock } = vi.hoisted(() => ({
-  getStripeClientMock: vi.fn(),
-  getTrustedCommerceFormatMock: vi.fn(),
-}));
+const { getStripeClientMock } = vi.hoisted(() => ({ getStripeClientMock: vi.fn() }));
 
 vi.mock("../stripe", () => ({ getStripeClient: getStripeClientMock }));
-vi.mock("../lookup", () => ({ getTrustedCommerceFormat: getTrustedCommerceFormatMock }));
 
 import { verifyCheckoutSession } from "../session-verifier";
-
-const trustedLookup: TrustedCommerceLookup = {
-  formatId: "digital",
-  formatType: "digital",
-  kind: "digital",
-  commerceEnabled: true,
-  price: { priceId: "price_123", productId: "prod_123", unitAmount: 999, currency: "usd" },
-  fulfillment: {
-    objectKey: "albums/the-long-room/the-long-room-test-download.zip",
-    downloadFilename: "the-long-room.zip",
-    contentType: "application/zip",
-    downloadEnabled: true,
-  },
-  verificationStatus: "verified",
-  albumId: "album-1",
-  albumSlug: "the-long-room",
-};
 
 function baseSession(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -38,15 +17,17 @@ function baseSession(overrides: Partial<Record<string, unknown>> = {}) {
     currency: "usd",
     amount_total: 999,
     metadata: { albumSlug: "the-long-room", formatId: "digital" },
-    line_items: { data: [{ quantity: 1, price: { id: "price_123" } }] },
+    line_items: { data: [{ quantity: 1, price: { id: "price_123", currency: "usd", unit_amount: 999 } }] },
     ...overrides,
   };
 }
 
+function stripeInvalidRequestError(message: string) {
+  return new Stripe.errors.StripeInvalidRequestError({ message, type: "invalid_request_error" });
+}
+
 beforeEach(() => {
   getStripeClientMock.mockReset();
-  getTrustedCommerceFormatMock.mockReset();
-  getTrustedCommerceFormatMock.mockResolvedValue({ ok: true, lookup: trustedLookup });
 });
 
 describe("verifyCheckoutSession", () => {
@@ -65,13 +46,22 @@ describe("verifyCheckoutSession", () => {
     expect(result).toEqual({ outcome: "stripeUnavailable" });
   });
 
-  it("reports a session that cannot be retrieved as not found", async () => {
+  it("reports a genuinely nonexistent session as not found", async () => {
     getStripeClientMock.mockReturnValue({
-      checkout: { sessions: { retrieve: vi.fn().mockRejectedValue(new Error("no such session")) } },
+      checkout: { sessions: { retrieve: vi.fn().mockRejectedValue(stripeInvalidRequestError("no such session")) } },
     });
 
     const result = await verifyCheckoutSession("cs_test_abc123");
     expect(result).toEqual({ outcome: "notFound" });
+  });
+
+  it("reports a transient Stripe retrieval failure as unavailable, not not-found", async () => {
+    getStripeClientMock.mockReturnValue({
+      checkout: { sessions: { retrieve: vi.fn().mockRejectedValue(new Error("ECONNRESET")) } },
+    });
+
+    const result = await verifyCheckoutSession("cs_test_abc123");
+    expect(result).toEqual({ outcome: "stripeUnavailable" });
   });
 
   it("rejects a live-mode session", async () => {
@@ -93,13 +83,38 @@ describe("verifyCheckoutSession", () => {
   it("rejects a session with more than one line item", async () => {
     const retrieve = vi.fn().mockResolvedValue(
       baseSession({
-        line_items: { data: [{ quantity: 1, price: { id: "price_123" } }, { quantity: 1, price: { id: "price_123" } }] },
+        line_items: {
+          data: [
+            { quantity: 1, price: { id: "price_123", currency: "usd", unit_amount: 999 } },
+            { quantity: 1, price: { id: "price_123", currency: "usd", unit_amount: 999 } },
+          ],
+        },
       }),
     );
     getStripeClientMock.mockReturnValue({ checkout: { sessions: { retrieve } } });
 
     const result = await verifyCheckoutSession("cs_test_abc123");
     expect(result).toEqual({ outcome: "lineItemMismatch" });
+  });
+
+  it("rejects a session whose line-item currency disagrees with its own header currency", async () => {
+    const retrieve = vi.fn().mockResolvedValue(
+      baseSession({ line_items: { data: [{ quantity: 1, price: { id: "price_123", currency: "eur", unit_amount: 999 } }] } }),
+    );
+    getStripeClientMock.mockReturnValue({ checkout: { sessions: { retrieve } } });
+
+    const result = await verifyCheckoutSession("cs_test_abc123");
+    expect(result).toEqual({ outcome: "currencyMismatch" });
+  });
+
+  it("rejects a session whose line-item amount disagrees with its own header amount", async () => {
+    const retrieve = vi.fn().mockResolvedValue(
+      baseSession({ line_items: { data: [{ quantity: 1, price: { id: "price_123", currency: "usd", unit_amount: 1 } }] } }),
+    );
+    getStripeClientMock.mockReturnValue({ checkout: { sessions: { retrieve } } });
+
+    const result = await verifyCheckoutSession("cs_test_abc123");
+    expect(result).toEqual({ outcome: "amountMismatch" });
   });
 
   it("returns validUnpaid for an open, unpaid session", async () => {
@@ -110,7 +125,7 @@ describe("verifyCheckoutSession", () => {
     expect(result).toEqual({ outcome: "validUnpaid", albumSlug: "the-long-room", formatId: "digital" });
   });
 
-  it("returns validPaid for a paid session matching the trusted price", async () => {
+  it("returns validPaid for a genuinely paid session", async () => {
     const retrieve = vi.fn().mockResolvedValue(baseSession());
     getStripeClientMock.mockReturnValue({ checkout: { sessions: { retrieve } } });
 
@@ -120,6 +135,31 @@ describe("verifyCheckoutSession", () => {
       albumSlug: "the-long-room",
       formatId: "digital",
       amountTotal: 999,
+      currency: "usd",
+    });
+  });
+
+  it("Policy B: still returns validPaid when the charged price no longer matches any current Sanity mapping", async () => {
+    // The Session's own line item is internally consistent (its price
+    // accounts for its own amount_total/currency) even though nothing here
+    // is compared against Sanity at all anymore — see the Policy B note in
+    // session-verifier.ts. A price change in Sanity after this Session was
+    // paid must not retroactively invalidate it.
+    const retrieve = vi.fn().mockResolvedValue(
+      baseSession({
+        currency: "usd",
+        amount_total: 2500,
+        line_items: { data: [{ quantity: 1, price: { id: "price_a_completely_different_price", currency: "usd", unit_amount: 2500 } }] },
+      }),
+    );
+    getStripeClientMock.mockReturnValue({ checkout: { sessions: { retrieve } } });
+
+    const result = await verifyCheckoutSession("cs_test_abc123");
+    expect(result).toEqual({
+      outcome: "validPaid",
+      albumSlug: "the-long-room",
+      formatId: "digital",
+      amountTotal: 2500,
       currency: "usd",
     });
   });

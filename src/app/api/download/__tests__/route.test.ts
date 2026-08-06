@@ -9,15 +9,23 @@ const { authorizeDigitalDownloadMock, createPresignedDownloadUrlMock } = vi.hois
 vi.mock("@/commerce/download-authorization", () => ({ authorizeDigitalDownload: authorizeDigitalDownloadMock }));
 vi.mock("@/commerce/r2", () => ({ createPresignedDownloadUrl: createPresignedDownloadUrlMock }));
 
+import { __resetRateLimitsForTests } from "@/commerce/rate-limit";
 import { POST } from "../route";
 
 const ALLOWED_ORIGIN = "http://localhost:3000";
 const VALID_SESSION_ID = "cs_test_abc123";
 
-function request(options: { body?: unknown; rawBody?: string; contentType?: string | null; origin?: string | null }) {
+function request(options: {
+  body?: unknown;
+  rawBody?: string;
+  contentType?: string | null;
+  origin?: string | null;
+  contentLengthOverride?: string;
+}) {
   const headers = new Headers();
   if (options.contentType !== null) headers.set("content-type", options.contentType ?? "application/json");
   if (options.origin !== null) headers.set("origin", options.origin ?? ALLOWED_ORIGIN);
+  if (options.contentLengthOverride) headers.set("content-length", options.contentLengthOverride);
 
   return new NextRequest("http://localhost:3000/api/download", {
     method: "POST",
@@ -40,6 +48,7 @@ const presignedUrl = "https://r2.example.com/albums/the-long-room-test-download.
 beforeEach(() => {
   authorizeDigitalDownloadMock.mockReset();
   createPresignedDownloadUrlMock.mockReset();
+  __resetRateLimitsForTests();
   vi.unstubAllEnvs();
   vi.stubEnv("NODE_ENV", "development");
 });
@@ -183,6 +192,39 @@ describe("POST /api/download", () => {
     const loggedText = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
     expect(loggedText).not.toContain(presignedUrl);
     expect(loggedText).not.toContain("X-Amz-Signature");
+    expect(loggedText).not.toContain(VALID_SESSION_ID);
     logSpy.mockRestore();
+  });
+
+  it("rejects a request whose Content-Length exceeds the body-size ceiling", async () => {
+    const response = await POST(
+      request({ body: { sessionId: VALID_SESSION_ID }, contentLengthOverride: "999999" }),
+    );
+    expect(response.status).toBe(413);
+    expect(authorizeDigitalDownloadMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a request with no Origin header", async () => {
+    const response = await POST(request({ body: { sessionId: VALID_SESSION_ID }, origin: null }));
+    expect(response.status).toBe(403);
+  });
+
+  it("rate-limits repeated download attempts from the same client with a Retry-After header", async () => {
+    authorizeDigitalDownloadMock.mockResolvedValue(authorized);
+    createPresignedDownloadUrlMock.mockResolvedValue({
+      ok: true,
+      url: presignedUrl,
+      expiresAt: new Date(),
+      expiresInSeconds: 300,
+      contentDisposition: "attachment",
+    });
+
+    let lastResponse;
+    for (let i = 0; i < 21; i++) {
+      lastResponse = await POST(request({ body: { sessionId: VALID_SESSION_ID } }));
+    }
+
+    expect(lastResponse!.status).toBe(429);
+    expect(lastResponse!.headers.get("Retry-After")).toBeTruthy();
   });
 });

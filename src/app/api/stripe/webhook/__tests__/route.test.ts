@@ -154,11 +154,56 @@ describe("POST /api/stripe/webhook", () => {
     expect(response.status).toBe(200);
   });
 
-  it("still returns 200 when Stripe retrieval fails during verification", async () => {
+  it("still returns 200 when the Session is genuinely not found (permanent, not retryable)", async () => {
     verifyWebhookSignatureMock.mockResolvedValue({ ok: true, event: makeEvent("checkout.session.completed") });
     verifyCheckoutSessionMock.mockResolvedValue({ outcome: "notFound" });
 
     const response = await POST(request("{}"));
     expect(response.status).toBe(200);
+  });
+
+  it("returns a retryable 503 when re-verification fails for a transient reason", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({ ok: true, event: makeEvent("checkout.session.completed") });
+    verifyCheckoutSessionMock.mockResolvedValue({ outcome: "stripeUnavailable" });
+
+    const response = await POST(request("{}"));
+    expect(response.status).toBe(503);
+  });
+
+  it("rejects a request whose Content-Length exceeds the body-size ceiling", async () => {
+    const headers = new Headers({ "stripe-signature": "t=1,v1=abc", "content-length": "999999" });
+    const oversized = new NextRequest("http://localhost:3000/api/stripe/webhook", {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+
+    const response = await POST(oversized);
+    expect(response.status).toBe(413);
+    expect(verifyWebhookSignatureMock).not.toHaveBeenCalled();
+  });
+
+  it("sets Cache-Control: no-store on every response", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({ ok: true, event: makeEvent("payment_intent.created") });
+    const response = await POST(request("{}"));
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("never logs the full Session ID, only a masked form", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    verifyWebhookSignatureMock.mockResolvedValue({ ok: true, event: makeEvent("checkout.session.completed") });
+    verifyCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaid",
+      albumSlug: "the-long-room",
+      formatId: "digital",
+      amountTotal: 2200,
+      currency: "usd",
+    });
+
+    await POST(request("{}"));
+
+    const loggedText = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(loggedText).not.toContain("cs_test_abc123");
+    logSpy.mockRestore();
   });
 });

@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { createTestCheckoutSession } from "@/commerce/checkout-session";
+import { buildCheckoutIdempotencyKey, createTestCheckoutSession } from "@/commerce/checkout-session";
 import { validateCheckoutRequestBody } from "@/commerce/checkout-request";
 import { getTrustedCommerceFormat } from "@/commerce/lookup";
+import { generateRequestId, logCommerceEvent } from "@/commerce/log";
 import { getCanonicalOrigin, isAllowedOrigin } from "@/commerce/origin";
+import { CHECKOUT_RATE_LIMIT, checkRateLimit, getClientIdentifier } from "@/commerce/rate-limit";
+import { isContentLengthTooLarge, MAX_JSON_BODY_BYTES } from "@/commerce/request-limits";
 
 /**
  * Creates a test-mode Stripe-hosted Checkout Session for a `testReady`
@@ -14,72 +17,90 @@ import { getCanonicalOrigin, isAllowedOrigin } from "@/commerce/origin";
  * success/cancel URL) is resolved server-side from the trusted commerce
  * lookup and site configuration. See `src/commerce/checkout-session.ts` for
  * the Price verification this route relies on before creating a Session.
- *
- * No webhook, fulfillment, or download route exists yet (Phase 7D).
  */
+export const runtime = "nodejs";
 
-function devLog(...args: unknown[]) {
-  if (process.env.NODE_ENV !== "production") {
-    console.log("[api/checkout]", ...args);
-  }
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
+
+function jsonError(op: string, requestId: string, outcome: string, status: number, body: Record<string, unknown>) {
+  logCommerceEvent({ requestId, op, outcome, status });
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
 export async function POST(request: NextRequest) {
+  const requestId = generateRequestId();
+  const op = "checkout.create";
+
+  if (isContentLengthTooLarge(request, MAX_JSON_BODY_BYTES)) {
+    return jsonError(op, requestId, "bodyTooLarge", 413, { error: "bodyTooLarge" });
+  }
+
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
-    return NextResponse.json({ error: "invalidContentType" }, { status: 400 });
+    return jsonError(op, requestId, "invalidContentType", 400, { error: "invalidContentType" });
   }
 
   if (!isAllowedOrigin(request.headers.get("origin"))) {
-    return NextResponse.json({ error: "invalidOrigin" }, { status: 403 });
+    return jsonError(op, requestId, "invalidOrigin", 403, { error: "invalidOrigin" });
+  }
+
+  const clientKey = getClientIdentifier(request, "checkout");
+  const rateLimit = checkRateLimit(clientKey, CHECKOUT_RATE_LIMIT);
+  if (!rateLimit.allowed) {
+    logCommerceEvent({ requestId, op, outcome: "rateLimited", status: 429 });
+    return NextResponse.json(
+      { error: "rateLimited" },
+      {
+        status: 429,
+        headers: { ...NO_STORE_HEADERS, "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
+    );
   }
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json({ error: "invalidJson" }, { status: 400 });
+    return jsonError(op, requestId, "invalidJson", 400, { error: "invalidJson" });
   }
 
   const validation = validateCheckoutRequestBody(rawBody);
   if (!validation.ok) {
-    return NextResponse.json({ error: "invalidRequest" }, { status: 400 });
+    return jsonError(op, requestId, "invalidRequest", 400, { error: "invalidRequest" });
   }
-
-  devLog("request accepted");
 
   const { albumSlug, formatId } = validation.data;
+  logCommerceEvent({ requestId, op, outcome: "accepted", albumSlug, formatId });
+
   const lookup = await getTrustedCommerceFormat(albumSlug, formatId);
   if (!lookup.ok) {
-    devLog("trusted lookup failed", lookup.reason);
     if (lookup.reason === "albumNotFound" || lookup.reason === "formatNotFound") {
-      return NextResponse.json({ error: "notFound" }, { status: 404 });
+      return jsonError(op, requestId, "notFound", 404, { error: "notFound" });
     }
     if (lookup.reason === "sanityUnconfigured") {
-      return NextResponse.json({ error: "unavailable" }, { status: 503 });
+      return jsonError(op, requestId, "unavailable", 503, { error: "unavailable" });
     }
     // "notReady" covers disabled, unconfigured, physical, and unverified formats.
-    return NextResponse.json({ error: "notReady" }, { status: 409 });
+    return jsonError(op, requestId, "notReady", 409, { error: "notReady" });
   }
 
-  devLog("trusted lookup passed");
+  logCommerceEvent({ requestId, op, outcome: "lookupPassed", albumSlug, formatId });
 
   const canonicalOrigin = getCanonicalOrigin();
   if (!canonicalOrigin) {
-    return NextResponse.json({ error: "unavailable" }, { status: 503 });
+    return jsonError(op, requestId, "unavailable", 503, { error: "unavailable" });
   }
 
-  const session = await createTestCheckoutSession(lookup.lookup, canonicalOrigin);
+  const idempotencyKey = buildCheckoutIdempotencyKey(clientKey, albumSlug, formatId);
+  const session = await createTestCheckoutSession(lookup.lookup, canonicalOrigin, idempotencyKey);
   if (!session.ok) {
-    devLog("checkout session failed", session.reason);
     if (session.reason === "stripeUnavailable") {
-      return NextResponse.json({ error: "stripeUnavailable" }, { status: 503 });
+      return jsonError(op, requestId, "stripeUnavailable", 503, { error: "stripeUnavailable" });
     }
-    return NextResponse.json({ error: "stripeFailure" }, { status: 502 });
+    return jsonError(op, requestId, "stripeFailure", 502, { error: "stripeFailure" });
   }
 
-  devLog("price verification passed");
-  devLog("session created");
+  logCommerceEvent({ requestId, op, outcome: "sessionCreated", albumSlug, formatId, status: 200 });
 
-  return NextResponse.json({ url: session.url }, { status: 200 });
+  return NextResponse.json({ url: session.url }, { status: 200, headers: NO_STORE_HEADERS });
 }

@@ -7,8 +7,13 @@ const { getTrustedCommerceFormatMock, createTestCheckoutSessionMock } = vi.hoist
 }));
 
 vi.mock("@/commerce/lookup", () => ({ getTrustedCommerceFormat: getTrustedCommerceFormatMock }));
-vi.mock("@/commerce/checkout-session", () => ({ createTestCheckoutSession: createTestCheckoutSessionMock }));
+vi.mock("@/commerce/checkout-session", () => ({
+  createTestCheckoutSession: createTestCheckoutSessionMock,
+  buildCheckoutIdempotencyKey: (clientKey: string, albumSlug: string, formatId: string) =>
+    `checkout:${clientKey}:${albumSlug}:${formatId}:test`,
+}));
 
+import { __resetRateLimitsForTests } from "@/commerce/rate-limit";
 import { POST } from "../route";
 
 const ALLOWED_ORIGIN = "http://localhost:3000";
@@ -18,6 +23,7 @@ function request(options: {
   rawBody?: string;
   contentType?: string | null;
   origin?: string | null;
+  contentLengthOverride?: string;
 }) {
   const headers = new Headers();
   if (options.contentType !== null) {
@@ -25,6 +31,9 @@ function request(options: {
   }
   if (options.origin !== null) {
     headers.set("origin", options.origin ?? ALLOWED_ORIGIN);
+  }
+  if (options.contentLengthOverride) {
+    headers.set("content-length", options.contentLengthOverride);
   }
 
   return new NextRequest("http://localhost:3000/api/checkout", {
@@ -57,6 +66,7 @@ const validLookup = {
 beforeEach(() => {
   getTrustedCommerceFormatMock.mockReset();
   createTestCheckoutSessionMock.mockReset();
+  __resetRateLimitsForTests();
   vi.unstubAllEnvs();
   vi.stubEnv("NODE_ENV", "development");
 });
@@ -172,5 +182,41 @@ describe("POST /api/checkout", () => {
     const response = await POST(request({ body: { albumSlug: "the-long-room", formatId: "digital" } }));
     const text = JSON.stringify(await response.json());
     expect(text).not.toMatch(/price_|checkout\.stripe\.com|albums\//);
+  });
+
+  it("rejects a request whose Content-Length exceeds the body-size ceiling", async () => {
+    const response = await POST(
+      request({ body: { albumSlug: "the-long-room", formatId: "digital" }, contentLengthOverride: "999999" }),
+    );
+    expect(response.status).toBe(413);
+    expect(getTrustedCommerceFormatMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a request with no Origin header", async () => {
+    const response = await POST(request({ body: { albumSlug: "the-long-room", formatId: "digital" }, origin: null }));
+    expect(response.status).toBe(403);
+  });
+
+  it("sets Cache-Control: no-store on a successful response", async () => {
+    getTrustedCommerceFormatMock.mockResolvedValue(validLookup);
+    createTestCheckoutSessionMock.mockResolvedValue({ ok: true, url: "https://checkout.stripe.com/test" });
+
+    const response = await POST(request({ body: { albumSlug: "the-long-room", formatId: "digital" } }));
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("rate-limits repeated Checkout attempts from the same client with a Retry-After header", async () => {
+    getTrustedCommerceFormatMock.mockResolvedValue(validLookup);
+    createTestCheckoutSessionMock.mockResolvedValue({ ok: true, url: "https://checkout.stripe.com/test" });
+
+    const body = { albumSlug: "the-long-room", formatId: "digital" };
+    let lastResponse;
+    for (let i = 0; i < 11; i++) {
+      lastResponse = await POST(request({ body }));
+    }
+
+    expect(lastResponse!.status).toBe(429);
+    expect(lastResponse!.headers.get("Retry-After")).toBeTruthy();
+    expect(lastResponse!.headers.get("cache-control")).toBe("no-store");
   });
 });

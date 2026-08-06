@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
@@ -17,6 +18,7 @@ type Status = "idle" | "pending" | "error";
 export function DownloadAction({ sessionId }: { sessionId: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [lastFilename, setLastFilename] = useState<string | null>(null);
+  const [failureCount, setFailureCount] = useState(0);
 
   async function handleDownload() {
     if (status === "pending") return;
@@ -44,14 +46,17 @@ export function DownloadAction({ sessionId }: { sessionId: string }) {
 
       if (!downloadUrl) {
         setStatus("error");
+        setFailureCount((count) => count + 1);
         return;
       }
 
       setLastFilename(filename);
+      setFailureCount(0);
       setStatus("idle");
       window.location.assign(downloadUrl);
     } catch {
       setStatus("error");
+      setFailureCount((count) => count + 1);
     }
   }
 
@@ -80,7 +85,19 @@ export function DownloadAction({ sessionId }: { sessionId: string }) {
 
       {status === "error" ? (
         <p aria-live="polite" className="mt-[10px] text-[16px] text-graphite" role="alert">
-          We couldn&apos;t prepare your download. Please try again.
+          We couldn&apos;t prepare your download. Please try again
+          {failureCount >= 2 ? (
+            <>
+              {" "}
+              — if this keeps happening,{" "}
+              <Link className="underline underline-offset-2" href="/contact">
+                contact us
+              </Link>
+              .
+            </>
+          ) : (
+            "."
+          )}
         </p>
       ) : null}
     </div>

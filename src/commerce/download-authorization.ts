@@ -3,6 +3,7 @@ import "server-only";
 import { getObjectMetadata } from "./r2";
 import { getTrustedCommerceFormat } from "./lookup";
 import { isValidCheckoutSessionId, verifyCheckoutSession } from "./session-verifier";
+import { MAX_REASONABLE_DOWNLOAD_OBJECT_BYTES } from "./validation";
 
 /**
  * Server-only fulfillment authorization: the single gate a short-lived R2
@@ -107,22 +108,22 @@ export async function authorizeDigitalDownload(sessionId: string): Promise<Downl
   }
 
   const { lookup: trusted } = lookup;
-  const price = trusted.price;
   const fulfillment = trusted.fulfillment;
-  if (!price || !fulfillment || !fulfillment.downloadEnabled) {
+  if (!trusted.price || !fulfillment || !fulfillment.downloadEnabled) {
     return { ok: false, reason: "downloadDisabled" };
   }
 
-  // Defense in depth: the Sanity-sourced price this fresh lookup just
-  // returned must still match the amount/currency the paid Session was
-  // actually charged, in case configuration changed between Checkout and
-  // this fulfillment request.
-  if (price.currency !== sessionResult.currency) {
-    return { ok: false, reason: "currencyMismatch" };
-  }
-  if (price.unitAmount !== sessionResult.amountTotal) {
-    return { ok: false, reason: "amountMismatch" };
-  }
+  // Historical-Price policy (Policy B — see README "Historical Price
+  // policy"): deliberately no comparison of `sessionResult.amountTotal`/
+  // `currency` against the *current* trusted price here. What was actually
+  // charged was already confirmed internally consistent by
+  // `verifyCheckoutSession` against Stripe's own record of the Session; a
+  // Session paid before a later Sanity price change must not be locked out
+  // of a redownload just because today's price differs. What *is* required,
+  // fresh on every call, is that the album/format still permits digital
+  // fulfillment right now (`getTrustedCommerceFormat` above, re-run from
+  // scratch) and that the R2 object it currently points at is real and
+  // matches its own current configuration (checked below).
 
   const metadata = await getObjectMetadata(fulfillment.objectKey);
   if (!metadata.ok) {
@@ -140,6 +141,16 @@ export async function authorizeDigitalDownload(sessionId: string): Promise<Downl
     metadata.contentLength !== fulfillment.approxFileSizeBytes
   ) {
     return { ok: false, reason: "objectMetadataMismatch" };
+  }
+  // R2 object integrity backstop (Phase 7E — see README "R2 object
+  // integrity policy"): a zero-byte or implausibly large object almost
+  // certainly indicates the object key points at the wrong file, not a
+  // real album. Reject rather than deliver something broken.
+  if (metadata.contentLength !== undefined) {
+    if (metadata.contentLength <= 0) return { ok: false, reason: "objectMetadataMismatch" };
+    if (metadata.contentLength > MAX_REASONABLE_DOWNLOAD_OBJECT_BYTES) {
+      return { ok: false, reason: "objectMetadataMismatch" };
+    }
   }
 
   return {

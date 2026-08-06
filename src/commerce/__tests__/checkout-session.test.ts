@@ -2,11 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommerceConfigError } from "../errors";
 import type { TrustedCommerceLookup } from "../types";
 
-const { getStripeClientMock } = vi.hoisted(() => ({ getStripeClientMock: vi.fn() }));
+const { getStripeClientMock, getConfiguredStripeModeMock } = vi.hoisted(() => ({
+  getStripeClientMock: vi.fn(),
+  getConfiguredStripeModeMock: vi.fn(),
+}));
 
-vi.mock("../stripe", () => ({ getStripeClient: getStripeClientMock }));
+vi.mock("../stripe-client", () => ({
+  getStripeClient: getStripeClientMock,
+  getConfiguredStripeMode: getConfiguredStripeModeMock,
+}));
 
-import { createTestCheckoutSession } from "../checkout-session";
+import { buildCheckoutIdempotencyKey, createTestCheckoutSession } from "../checkout-session";
 
 const lookup: TrustedCommerceLookup = {
   formatId: "digital",
@@ -49,6 +55,34 @@ function makeClient(priceOverrides: Partial<Record<string, unknown>> = {}, sessi
 
 beforeEach(() => {
   getStripeClientMock.mockReset();
+  getConfiguredStripeModeMock.mockReset();
+  getConfiguredStripeModeMock.mockReturnValue("test");
+});
+
+describe("buildCheckoutIdempotencyKey", () => {
+  it("is identical for the same client/album/format within the same time window", () => {
+    const a = buildCheckoutIdempotencyKey("clientA", "the-long-room", "digital");
+    const b = buildCheckoutIdempotencyKey("clientA", "the-long-room", "digital");
+    expect(a).toBe(b);
+  });
+
+  it("differs for two different clients requesting the same album/format", () => {
+    const a = buildCheckoutIdempotencyKey("clientA", "the-long-room", "digital");
+    const b = buildCheckoutIdempotencyKey("clientB", "the-long-room", "digital");
+    // Different clients must never collapse into the same Stripe idempotency
+    // key — Stripe would otherwise hand client B client A's cached Session.
+    expect(a).not.toBe(b);
+  });
+
+  it("differs across time windows", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const a = buildCheckoutIdempotencyKey("clientA", "the-long-room", "digital");
+    vi.setSystemTime(11_000);
+    const b = buildCheckoutIdempotencyKey("clientA", "the-long-room", "digital");
+    vi.useRealTimers();
+    expect(a).not.toBe(b);
+  });
 });
 
 describe("createTestCheckoutSession", () => {
@@ -66,7 +100,19 @@ describe("createTestCheckoutSession", () => {
         success_url: "https://example.com/purchase/success?session_id={CHECKOUT_SESSION_ID}",
         cancel_url: "https://example.com/albums/the-long-room?checkout=cancelled",
       }),
+      undefined,
     );
+  });
+
+  it("passes a supplied idempotency key through to Stripe", async () => {
+    const client = makeClient();
+    getStripeClientMock.mockReturnValue(client);
+
+    await createTestCheckoutSession(lookup, "https://example.com", "checkout:abc:the-long-room:digital:123");
+
+    expect(client.checkout.sessions.create).toHaveBeenCalledWith(expect.anything(), {
+      idempotencyKey: "checkout:abc:the-long-room:digital:123",
+    });
   });
 
   it("keeps the literal {CHECKOUT_SESSION_ID} placeholder unsubstituted", async () => {
@@ -135,13 +181,34 @@ describe("createTestCheckoutSession", () => {
     expect(result).toEqual({ ok: false, reason: "priceInvalid", detail: "productMismatch" });
   });
 
-  it("fails closed on a live-mode Price", async () => {
+  it("fails closed when the Price's livemode disagrees with the configured Stripe key's mode", async () => {
     const client = makeClient({ livemode: true });
     getStripeClientMock.mockReturnValue(client);
+    getConfiguredStripeModeMock.mockReturnValue("test");
 
     const result = await createTestCheckoutSession(lookup, "https://example.com");
 
-    expect(result).toEqual({ ok: false, reason: "priceInvalid", detail: "liveMode" });
+    expect(result).toEqual({ ok: false, reason: "priceInvalid", detail: "modeMismatch" });
+  });
+
+  it("accepts a live-mode Price when a live Stripe key is configured", async () => {
+    const client = makeClient({ livemode: true });
+    getStripeClientMock.mockReturnValue(client);
+    getConfiguredStripeModeMock.mockReturnValue("live");
+
+    const result = await createTestCheckoutSession(lookup, "https://example.com");
+
+    expect(result).toEqual({ ok: true, url: "https://checkout.stripe.com/test-session" });
+  });
+
+  it("fails closed when the configured Stripe mode cannot be determined", async () => {
+    const client = makeClient();
+    getStripeClientMock.mockReturnValue(client);
+    getConfiguredStripeModeMock.mockReturnValue(null);
+
+    const result = await createTestCheckoutSession(lookup, "https://example.com");
+
+    expect(result).toEqual({ ok: false, reason: "priceInvalid", detail: "modeMismatch" });
   });
 
   it("reports a missing Checkout URL as a Stripe failure", async () => {
