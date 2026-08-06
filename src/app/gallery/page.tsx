@@ -6,13 +6,13 @@ import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import { getGalleryCollections } from "@/content";
 import { galleryIntro, galleryMeta } from "@/data/gallery";
+import { routeMetadata } from "@/seo/route-metadata";
 
-export const metadata: Metadata = {
-  // Absolute so the root layout's "— {site name}" template is not appended on
-  // top of the name already in this title.
-  title: { absolute: galleryMeta.title },
-  description: galleryMeta.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // No social image: every frame on this page is still a placeholder, so
+  // there is no photograph that could honestly represent it.
+  return routeMetadata({ description: galleryMeta.description, path: "/gallery" });
+}
 
 /**
  * /gallery — the approved v3 gallery page.

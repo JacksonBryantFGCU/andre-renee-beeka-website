@@ -5,19 +5,16 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { getPressEntries, getSiteSettings } from "@/content";
+import { getPressEntries } from "@/content";
 import { pressIntro } from "@/data/press";
+import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { settings } = await getSiteSettings();
-
-  return {
-    // Absolute so the root layout's "— {site name}" template is not appended
-    // on top of the name already in this title.
-    title: { absolute: `Press & Stories | ${settings.name}` },
+  return routeMetadata({
     description:
       "Session notes and news written by Andre and Renee Beeka, alongside interviews, reviews, and listings published elsewhere.",
-  };
+    path: "/press",
+  });
 }
 
 /**

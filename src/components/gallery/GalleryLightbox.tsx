@@ -166,9 +166,13 @@ export function GalleryLightbox({
 
         <figure className="m-0 flex h-full min-h-0 min-w-0 flex-1 flex-col items-center">
           <div className="flex w-full min-h-0 flex-1 items-center justify-center [container-type:size]">
+            {/* The viewed frame fills the viewport, so it must not inherit
+                PlaceholderMedia's grid-tile default of 33vw — that would
+                upscale a third-width source across the whole screen. */}
             <PlaceholderMedia
               className={cn("h-auto", frameWidth[image.media.ratio])}
               media={image.media}
+              sizes="100vw"
             />
           </div>
           <figcaption className="mt-[14px] text-center font-meta text-[18px] tracking-[0.08em] text-smoke uppercase">

@@ -21,13 +21,11 @@ import {
   getPartnershipBiography,
   getQuotes,
 } from "@/content";
+import { routeMetadata } from "@/seo/route-metadata";
 
-export const metadata: Metadata = {
-  // Absolute so the root layout's "— {site name}" template is not appended on
-  // top of the name already in this title.
-  title: { absolute: aboutMeta.title },
-  description: aboutMeta.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return routeMetadata({ description: aboutMeta.description, path: "/about" });
+}
 
 /**
  * /about — the approved v3 Story page.

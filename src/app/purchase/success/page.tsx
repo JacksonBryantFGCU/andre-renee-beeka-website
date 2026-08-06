@@ -9,9 +9,20 @@ import { DownloadAction } from "@/components/purchase/DownloadAction";
 import { getAlbumBySlug } from "@/content";
 import { verifyCheckoutSession, type SessionVerificationOutcome } from "@/commerce/session-verifier";
 
+/**
+ * Static, share-hostile metadata.
+ *
+ * `noindex, nofollow` keeps this page out of search results; `next.config.ts`
+ * additionally sends `Cache-Control: private, no-store` and
+ * `Referrer-Policy: same-origin` for this path, and `robots.txt` disallows
+ * `/purchase`. There is deliberately no canonical URL, no Open Graph block,
+ * and no Twitter card: this page exists for exactly one customer and one
+ * Session, and every one of those fields would make it look shareable. The
+ * Session ID never appears in any metadata field.
+ */
 export const metadata: Metadata = {
   title: "Checkout",
-  robots: { index: false, follow: false },
+  robots: { index: false, follow: false, nocache: true },
 };
 
 /**

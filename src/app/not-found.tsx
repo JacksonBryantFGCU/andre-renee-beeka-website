@@ -1,9 +1,21 @@
+import type { Metadata } from "next";
 import { Section } from "@/components/layout/Section";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import { notFoundContent } from "@/data/site";
+
+/**
+ * A 404 is served at whatever URL the visitor mistyped, so it must not be
+ * indexed and must not claim a canonical URL — either would let a mistyped
+ * link become a real search result. Next.js already sends a 404 status, which
+ * is the primary signal; this is the belt-and-braces one.
+ */
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: { index: false, follow: true },
+};
 
 /**
  * Global 404, matching the approved v3 error page: Amplifier Black, a narrow

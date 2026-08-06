@@ -13,16 +13,16 @@ import {
   getFeaturedGalleryImages,
   getFeaturedPressEntries,
   getQuotes,
-  getSiteSettings,
 } from "@/content";
+import { routeMetadata } from "@/seo/route-metadata";
 
+/**
+ * The home page deliberately supplies no route title: it uses the site's own
+ * default title, so the tab reads "Andre & Renee Beeka — Blues · Rock · Soul"
+ * rather than repeating the name twice.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  const { settings } = await getSiteSettings();
-
-  return {
-    title: settings.tagline,
-    description: settings.description,
-  };
+  return routeMetadata({ path: "/" });
 }
 
 /**
