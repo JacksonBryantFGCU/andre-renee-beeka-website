@@ -1,13 +1,40 @@
 import { createImageUrlBuilder, type SanityImageSource } from '@sanity/image-url'
 
-import { dataset, projectId } from '../env'
+/**
+ * Sanity image-URL construction for the public site.
+ *
+ * Deliberately does NOT import `../env`. That module throws at import time
+ * when the project variables are absent, which is correct for the Studio but
+ * fatal here: this module is reached from `src/content/normalize/shared.ts`,
+ * which every page imports, so the throw would take down the whole build in an
+ * unconfigured environment rather than letting the content layer fall back to
+ * placeholder media as it is designed to.
+ *
+ * Instead the builder is constructed lazily and only when both variables are
+ * present. With no project configured, `sanityImageUrl` returns `undefined`,
+ * which `toMediaAsset` already handles by rendering a placeholder frame.
+ */
 
-// https://www.sanity.io/docs/image-url
-const builder = createImageUrlBuilder({ projectId, dataset })
+type ImageBuilder = ReturnType<typeof createImageUrlBuilder>
 
-export const urlFor = (source: SanityImageSource) => {
-  return builder.image(source)
+let cachedBuilder: ImageBuilder | null | undefined
+
+function getBuilder(): ImageBuilder | null {
+  if (cachedBuilder !== undefined) return cachedBuilder
+
+  const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID
+  const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET
+
+  // https://www.sanity.io/docs/image-url
+  cachedBuilder = projectId && dataset ? createImageUrlBuilder({ projectId, dataset }) : null
+  return cachedBuilder
 }
+
+/**
+ * Raw image-URL builder. Returns `null` when no Sanity project is configured —
+ * callers must handle that rather than assume a builder exists.
+ */
+export const urlFor = (source: SanityImageSource) => getBuilder()?.image(source) ?? null
 
 export interface SanityImageOptions {
   width?: number
@@ -20,14 +47,18 @@ export interface SanityImageOptions {
 
 /**
  * Builds a Sanity image URL honoring hotspot/crop metadata on `source`.
- * Returns `undefined` when `source` is missing so callers can fall back to
- * placeholder media without a null check at every call site.
+ * Returns `undefined` when `source` is missing, or when no Sanity project is
+ * configured, so callers can fall back to placeholder media without a null
+ * check at every call site.
  */
 export function sanityImageUrl(
   source: SanityImageSource | null | undefined,
   options: SanityImageOptions = {},
 ): string | undefined {
   if (!source) return undefined
+
+  const builder = getBuilder()
+  if (!builder) return undefined
 
   // Explicit format wins; otherwise let the CDN auto-negotiate (WebP/AVIF
   // where supported) via `auto('format')`.

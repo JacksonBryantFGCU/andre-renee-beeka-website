@@ -14,15 +14,13 @@ import {
   musicWithPurpose,
   supportTiles as placeholderSupportTiles,
 } from "@/data/contact";
+import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    // Absolute so the root layout's "— {site name}" template is not appended
-    // on top of the name already in this title.
-    title: { absolute: contactMeta.title },
-    // No organization name appears here: every commitment is still unapproved.
-    description: contactMeta.description,
-  };
+  // No organization name appears here: every commitment is still unapproved.
+  // No email address either — the published address, when one exists, lives
+  // on the page itself and is never mirrored into metadata.
+  return routeMetadata({ description: contactMeta.description, path: "/contact" });
 }
 
 const chip =

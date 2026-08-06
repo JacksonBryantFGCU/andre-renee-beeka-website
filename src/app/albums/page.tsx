@@ -5,16 +5,18 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { getAlbums, getSiteSettings } from "@/content";
+import { getAlbums } from "@/content";
 import { catalogIntro } from "@/data/albums";
+import { buildRouteMetadata } from "@/seo/metadata";
+import { getSeoContext } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { settings } = await getSiteSettings();
+  const seo = await getSeoContext();
 
-  return {
-    title: "Music",
-    description: `The complete catalogue of releases by ${settings.name}, sold directly by the artists.`,
-  };
+  return buildRouteMetadata(seo, {
+    description: `The complete catalogue of releases by ${seo.siteName}, sold directly by the artists.`,
+    path: "/albums",
+  });
 }
 
 export default async function AlbumsPage() {

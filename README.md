@@ -1701,18 +1701,343 @@ The provider is mocked **only at its network boundary** (the `resend`
 package). Everything else runs as the real implementation, and **no
 automated test sends a real email.**
 
+## Search, sharing, and indexing (Phase 10)
+
+Everything in this section lives under `src/seo/`. The guiding rule is that
+**an absent value is published as nothing, never as a guess.** No fabricated
+domain, no `localhost` canonical, no placeholder social image, no schema.org
+claim the content cannot support.
+
+### Metadata architecture
+
+One builder, used by every route:
+
+| Module | Responsibility |
+| --- | --- |
+| `src/seo/site-url.ts` | Validates `NEXT_PUBLIC_SITE_URL`; path normalization; absolute-URL joining |
+| `src/seo/routes.ts` | The single registry of public routes and non-public prefixes |
+| `src/seo/metadata.ts` | Pure `Metadata` builder — titles, canonical, Open Graph, Twitter, robots |
+| `src/seo/route-metadata.ts` | The content-aware wrapper pages call from `generateMetadata` |
+| `src/seo/indexing.ts` | Whether this deployment should be indexed at all |
+| `src/seo/robots-policy.ts` | The two `robots.txt` behaviours |
+| `src/seo/sitemap-entries.ts` | Sitemap composition rules |
+| `src/seo/jsonld.ts` | `</script>`-safe JSON-LD serialization |
+| `src/seo/structured-data.ts` | schema.org node builders, each gated on verified content |
+| `src/seo/JsonLdScript.tsx` | Renders a node, or nothing |
+
+`metadata.ts` is deliberately **pure** — it reads no environment and fetches
+nothing — so every rule in it is unit-tested without a Sanity project. The
+content-fetching half is `route-metadata.ts`; splitting them is why
+`src/seo/__tests__/metadata.test.ts` can exist at all.
+
+A typical page is now one line:
+
+```ts
+export async function generateMetadata(): Promise<Metadata> {
+  return routeMetadata({ description: galleryMeta.description, path: "/gallery" });
+}
+```
+
+**Titles.** The root layout registers `default: "{name} — {tagline}"` and
+`template: "%s — {name}"`. Route titles are therefore plain (`"Gallery"`),
+never `"Gallery | Andre & Renee Beeka"` — the previous code hardcoded the
+site name into five pages and had to use `title.absolute` to stop it being
+appended twice. Fixed-route titles come from `PUBLIC_ROUTES`, so the sitemap,
+the breadcrumbs, and `<title>` cannot disagree. The home page is the one
+route marked `usesSiteDefaultTitle`.
+
+Open Graph titles are composed explicitly (`resolveSocialTitle`), because
+Next.js does not run `title.template` over `openGraph.title`.
+
+### Canonical URLs
+
+`src/seo/site-url.ts` is a **separate module** from `src/server/origin.ts` on
+purpose. That one answers "may this browser-submitted request proceed?" and
+fails closed with a 503; restructuring it would weaken the commerce and
+contact origin checks. This one answers "what absolute URL may we publish?"
+and fails *silent*.
+
+| Configuration | Development | Production |
+| --- | --- | --- |
+| Unset | `http://localhost:3000` | `null` — no canonical emitted |
+| `https://example.com/` | accepted, normalized to origin | accepted |
+| `http://example.com` | accepted | `null` (`insecureScheme`) |
+| `https://localhost:3000` | accepted | `null` (`localhostInProduction`) |
+| `not a url`, `ftp://…` | `null` (`malformed`) | `null` (`malformed`) |
+
+When the origin is `null`, `alternates.canonical`, `og:url`,
+`metadataBase`, every sitemap entry, and the `Sitemap:` line in `robots.txt`
+are all **omitted**. The build still succeeds; `pnpm launch:preflight --
+production` is where that gets reported as blocking.
+
+### Route metadata
+
+| Route | Title | Canonical | Social image | Robots |
+| --- | --- | --- | --- | --- |
+| `/` | site default | yes | none | default |
+| `/albums` | Music | yes | none | default |
+| `/albums/[slug]` | album title | yes | cover, when real | default |
+| `/about` | Our Story | yes | none | default |
+| `/across-the-years` | Across the Years | yes | none | default |
+| `/gallery` | Gallery | yes | none | default |
+| `/press` | Press & Stories | yes | none | default |
+| `/contact` | Contact | yes | none | default |
+| `/purchase/success` | Checkout | **no** | **no** | `noindex, nofollow, nocache` |
+| `/design-system` | Design system | no | no | `noindex, nofollow` |
+| `/studio` | from `next-sanity` | no | no | disallowed in robots.txt |
+| 404 | Page not found | no | no | `noindex, follow` |
+
+Album metadata uses the title, the album's own description, and its cover
+artwork. It never uses pricing or format configuration, Stripe Price/Product
+IDs, R2 object keys, the donation organization (unconfirmed), credits
+(unconfirmed), or any collaborator relationship.
+
+`/purchase/success` gets **no** canonical, **no** Open Graph block, and
+**no** Twitter card — every one of those fields would make a page that exists
+for exactly one customer and one Session look shareable. The Session ID never
+appears in any metadata field.
+
+### Sitemap
+
+`/sitemap.xml` lists the seven fixed public routes plus every published album
+with a usable slug. `isIndexablePath` is applied to every candidate, including
+registry entries, so a non-public route added to `PUBLIC_ROUTES` by mistake
+still cannot reach the sitemap.
+
+Defined fallback behaviour:
+
+- **No publishable site URL** → empty sitemap. A sitemap of `localhost` URLs
+  is worse than none, and throwing would fail the production build.
+- **Sanity unconfigured/unreachable/empty** → `getAlbumSlugs` falls back to
+  the placeholder slugs, so the fixed routes and the placeholder catalogue are
+  listed. Those are the pages the site actually serves in that state.
+- **Missing or malformed album slug** → dropped. Duplicates (which occur when
+  Sanity and the placeholder data supply the same slug) are removed.
+
+**No `lastModified` is emitted anywhere.** The content layer normalizes Sanity
+documents into UI shapes and does not carry `_updatedAt` to the page level,
+and the fixed routes have no meaningful modification date — a build timestamp
+would be a fabricated change signal on every deploy.
+
+### robots.txt
+
+Indexing is **opt-in**. `resolveIndexingPolicy` allows it only for a
+production build, on a non-preview deployment, with a valid https origin.
+
+```
+# production
+User-Agent: *
+Allow: /
+Disallow: /studio
+Disallow: /design-system
+Disallow: /purchase
+Disallow: /api
+
+Sitemap: https://<production-origin>/sitemap.xml
+```
+
+```
+# development, preview deployments, or production with an unusable site URL
+User-Agent: *
+Disallow: /
+```
+
+Preview deployments are detected via `VERCEL_ENV`; on a host that does not set
+it, `NODE_ENV` and the site URL decide alone. Disallowing previews matters
+because they are real public URLs serving near-duplicate content the
+production site would then compete with.
+
+`robots.txt` governs *crawling*, not indexing — a disallowed URL can still
+appear in results if linked from elsewhere. That is why `/purchase/success`
+and `/design-system` also carry a page-level `noindex`, asserted by tests. The
+two mechanisms are complementary; neither substitutes for the other.
+
+### Social-sharing images
+
+- **Album pages** use the cover artwork, but only when it is a real image
+  asset. A placeholder frame yields no `og:image` at all.
+- **Every other page** has **no social image**. The project has no approved
+  site-level artwork, and Phase 10 does not create branded assets. A missing
+  image is better than a broken or invented one.
+- `twitter:card` is `summary`, not `summary_large_image`: album artwork is
+  4:5 portrait by design and would crop badly, and pages with no image would
+  render as a bare summary anyway.
+
+Image URLs are absolute Sanity CDN URLs. **No private R2 content is ever
+referenced.**
+
+### Structured data
+
+Emitted today:
+
+| Type | Where | Why it is safe |
+| --- | --- | --- |
+| `WebSite` | every page | The site's own name and URL |
+| `MusicGroup` | every page | Name and URL only |
+| `BreadcrumbList` | album detail | Navigation structure; asserts no facts |
+| `MusicAlbum` | album detail | **Only when `verification === "verified"`** |
+
+Deliberately **not** emitted, and why:
+
+- **`Offer` / any price.** Commerce is Stripe test mode. Publishing an offer
+  would tell search engines a purchasable price exists where no real charge
+  can be made.
+- **`sameAs`.** Every social link in the current content is `href: null`.
+- **`foundingDate`, `recordLabel`, `member`, `genre`, `award`.** No verified
+  source exists for any of them.
+- **`AggregateRating` / `Review`.** No reviews exist.
+- **Donation organizations and collaborator relationships.** Unconfirmed by
+  the artists.
+- **Track durations and preview audio URLs** inside `MusicAlbum`. The stored
+  durations are display strings, not the ISO 8601 durations schema.org
+  expects, and a preview is an excerpt, not the work. Track *names* only.
+
+`@id` for the artist is `{origin}#artist` — a site-local identifier, because
+the project has no MusicBrainz or Wikidata ID to cite.
+
+**JSON-LD safety.** `serializeJsonLd` escapes `<`, `>`, `&`, U+2028, and
+U+2029 as `\uXXXX` sequences. `JSON.stringify` escapes none of these, so an
+album title containing `</script>` — typed in Studio by an editor or an
+attacker — would otherwise close the script element and let everything after
+it be parsed as markup. Covered by `src/seo/__tests__/jsonld.test.ts`,
+including nested values and object keys.
+
+### Security headers
+
+Set in `next.config.ts`. Verified against a real production server, not just
+reasoned about.
+
+Site-wide, including `/studio`:
+
+| Header | Value |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `X-Frame-Options` | `DENY` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()` |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` — **production only** |
+
+`/purchase/success` additionally overrides `Referrer-Policy` to `same-origin`
+and sets `Cache-Control: private, no-store`.
+
+HSTS deliberately omits `preload`: submission is effectively irreversible for
+a domain, and this project does not yet own a permanent production domain.
+That decision belongs in the launch checklist, not a config default.
+
+`payment=()` is safe specifically because Checkout is Stripe-hosted on
+Stripe's own origin — this site never invokes the Payment Request API itself.
+
+#### Content-Security-Policy — scope and honest limits
+
+The CSP is applied to **every path except `/studio`** (matcher:
+`/:path((?!studio).*)`). Next.js merges header rules by appending, and two
+`Content-Security-Policy` headers are *intersected* by the browser rather than
+one overriding the other — so the exclusion has to happen in the matcher, not
+by declaring a looser second policy.
+
+Excluding Studio is deliberate. It is a large third-party application that
+builds its own DOM, injects styles at runtime through styled-components, and
+evaluates code dynamically. Pinning an unexercised policy to it risks breaking
+the authoring environment the owners depend on, for no security benefit that
+matters: `/studio` is behind Sanity authentication, serves no public content,
+is disallowed in `robots.txt`, and is excluded from the sitemap.
+
+**This is not a strict CSP and must not be described as one.**
+
+- `script-src` includes `'unsafe-inline'`. The Next.js App Router streams
+  server-rendered payloads through inline `<script>` tags. Removing it
+  requires per-request nonces → middleware → every page rendering dynamically,
+  losing static generation on eight routes. That is a real trade-off, not a
+  shortcut.
+- `style-src` includes `'unsafe-inline'` for the same structural reason.
+- `'unsafe-eval'` is present **in development only**, for the Next.js error
+  overlay. Production omits it (verified in the emitted header).
+
+What the policy does buy, at no compatibility cost:
+
+```
+default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none';
+form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: https://cdn.sanity.io; media-src 'self' https://cdn.sanity.io;
+font-src 'self'; connect-src 'self' https://cdn.sanity.io; manifest-src 'self';
+upgrade-insecure-requests
+```
+
+- `frame-ancestors 'none'` — the site cannot be framed, so a purchase or
+  contact submission cannot be clickjacked. This is compatible today because
+  the Presentation tool / Visual Editing is **not** enabled; if it is ever
+  added, that iframes the public site inside Studio and this directive will
+  need a Sanity origin.
+- `base-uri 'self'` — an injected `<base>` cannot re-point every relative URL.
+- `form-action 'self'` — a form cannot be made to POST off-origin. Checkout
+  and downloads are *navigations* (`window.location.assign`), not form
+  submissions, so redirecting to `checkout.stripe.com` and to R2 presigned
+  URLs is unaffected — no CSP directive governs top-level navigation.
+- Host allow-lists on `img-src` / `media-src` / `connect-src` — an injected
+  `<img>` or `fetch` cannot exfiltrate to an arbitrary origin.
+
+Stripe and Resend need no allowances: Stripe is a full-page redirect, and
+Resend is only ever called server-side.
+
+### Error, loading, and unavailable states
+
+| File | Purpose |
+| --- | --- |
+| `src/app/error.tsx` | Route error boundary — renders **nothing** from the error object |
+| `src/app/not-found.tsx` | Global 404, now `noindex` |
+| `src/app/albums/[slug]/not-found.tsx` | Unknown album slug (pre-existing) |
+| `src/app/albums/[slug]/loading.tsx` | Album detail renders on demand |
+| `src/app/purchase/success/loading.tsx` | Live Stripe Session verification takes seconds |
+
+The error boundary shows no message and no digest. On a production build
+`error.message` is React's redacted placeholder, but in development it is
+whatever threw — for this application that means Sanity connection details, a
+provider error string, or a configuration value. None of it belongs in front
+of a visitor; the server log already has it.
+
+The specific, honest failure states are handled where they happen and are
+**not** routed to the boundary: Sanity unavailable falls back to placeholder
+content, an unknown slug calls `notFound()`, a failed Checkout or download
+reports its own sanitized message, an unloadable audio preview disables its
+control, and an undeliverable contact form says so. The boundary exists for
+the genuinely unexpected case only.
+
+Loading states are static text with `role="status"` — no skeleton blocks and
+no shimmer. The approved design has neither, and static text is also the
+correct behaviour under `prefers-reduced-motion`. The `/purchase/success`
+wording is careful not to imply an outcome, because verification may well
+report that the payment did not complete.
+
+### Building with nothing configured
+
+The public site now builds with Sanity, Stripe, R2, and Resend **all absent**.
+This required a fix: `src/sanity/lib/image.ts` previously imported
+`src/sanity/env.ts`, which throws at import time on missing variables. Because
+`src/content/normalize/shared.ts` imports it and every page imports
+`@/content`, an unconfigured build failed while collecting page data instead
+of falling back to placeholder media. The builder is now constructed lazily
+and returns `undefined` when no project is configured; `src/sanity/env.ts`
+still throws, which is correct for the Studio. Covered by
+`src/sanity/lib/__tests__/image.test.ts`.
+
 ## Current integration status
 
-- The public UI (all routes above) is complete and reads exclusively from
-  `src/data/*.ts`.
-- The Sanity foundation — schema, Studio, typed query layer
-  (`src/content/`), normalizers, and seed script — exists and builds
-  successfully, but **is not yet wired into any public page**.
-- Wiring is a page-by-page, later phase: swap each page's `@/data` import
-  for the matching `@/content` function. No UI or component changes are
-  expected to be required.
+- The public UI (all routes above) is complete and reads through
+  `src/content/`, which falls back to `src/data/*.ts` placeholder content
+  whenever Sanity is unconfigured, empty, or unreachable.
+- Search, sharing, and indexing behaviour is complete — see
+  [Search, sharing, and indexing](#search-sharing-and-indexing-phase-10).
+- What remains before launch is **content and accounts**, not engineering:
+  see [Owner handoff](#owner-handoff) and
+  [Real content still required from Andre and Renee](#real-content-still-required-from-andre-and-renee).
 
 ## Real content and assets still required
+
+> For the launch-ordered version of this list — split into required,
+> recommended, and post-launch — see
+> [Real content still required from Andre and Renee](#real-content-still-required-from-andre-and-renee).
+> `pnpm content:preflight -- production` reports the same gaps against the
+> live dataset.
 
 - Final artist and band photography to replace placeholder frames across
   the homepage, about, albums, across-the-years, and gallery pages.
@@ -1806,8 +2131,68 @@ pnpm audio:diagnose -- check  # adds bounded read-only HEAD probes of each previ
 pnpm audio:test-clip          # generate a harmless local test clip (git-ignored)
 pnpm contact:diagnose         # contact-delivery configuration report — read-only, no network
 pnpm contact:diagnose -- --send-test  # sends ONE real test email to the configured recipient
-pnpm test                     # focused Checkout/webhook/fulfillment/preview/contact tests (vitest)
+pnpm content:preflight -- development # content-readiness audit, development expectations
+pnpm content:preflight -- production  # content-readiness audit, launch expectations (BLOCKED today)
+pnpm launch:preflight -- test         # master launch gate, test expectations
+pnpm launch:preflight -- production   # master launch gate, launch expectations (BLOCKED today)
+pnpm test                     # focused Checkout/webhook/fulfillment/preview/contact/SEO tests (vitest)
 ```
+
+### `pnpm content:preflight`
+
+Audits every piece of content the public site renders — including the
+placeholder fallbacks — and reports what stands between the current state and
+a real launch. It reads through `@/content`, the same layer the pages use, so
+it cannot disagree with what a visitor would see. The rules are pure functions
+in `src/launch/content-readiness.ts` and are unit-tested.
+
+| Mode | Behaviour |
+| --- | --- |
+| `development` | Only genuinely broken things block (unusable album slug, preview enabled with no source). Placeholder content is expected and reported as informational. |
+| `production` | Placeholder content, unverified claims, Stripe test mode, missing artwork, missing alt text, and inert links all block. |
+
+Reported per document: existence, published state, verification state, title,
+slug validity, description, artwork, alt text, release year, track listing,
+preview readiness and clearance, commerce mode, pricing confirmation, donation
+confirmation, credits, streaming and press link readiness, photographer
+credits, contact address, and social links.
+
+Safety: read-only; no Stripe, R2, or third-party call of any kind; the contact
+address is masked (`j…@example.com`); no preview URL, object key, Stripe ID,
+or price is ever printed; **no individual collaborator is ever named**, since
+those relationships are unconfirmed — only a count is reported.
+
+External URLs are checked for shape and for placeholder hosts only. Live
+reachability is deliberately **not** probed: a network probe in a launch gate
+is flaky (rate limits, geo-blocking, bot filtering all produce false
+failures), and a link that resolves today can rot tomorrow. Link checking is a
+manual QA item.
+
+### `pnpm launch:preflight`
+
+The master gate. Aggregates configuration readiness — site URL, indexing
+behaviour, CMS, Stripe key mode, webhook secret, R2, contact delivery, audio
+previews — with the content readiness above, and reports one verdict.
+`test` is this command's spelling of the content layer's `development` mode.
+
+TypeScript, ESLint, Vitest, and the production build are **not** run from
+here; the command prints them instead. Shelling out to a build tool from
+inside `sanity exec` is fragile, and a gate that silently half-ran a check is
+worse than one that tells you what to run.
+
+Safety: read-only, and makes **no network request at all**. Creates no Stripe
+Product or Price, no webhook endpoint, no R2 object, no DNS record, and no
+Sanity document.
+
+**Current results (2026-08-06):**
+
+```
+pnpm launch:preflight -- test        → READY   (2 warnings)
+pnpm launch:preflight -- production  → BLOCKED (5 deployment + 62 content blockers)
+```
+
+The production result is correct and expected — see
+[Current production blockers](#current-production-blockers).
 
 ### Stripe CLI local setup (webhook testing)
 
@@ -2118,6 +2503,300 @@ codebase except where noted.
 27. Document support and refund procedure (where a customer with a failed
     download or a payment issue should go — likely `/contact`).
 28. Merge and push only after final approval.
+
+## Current production blockers
+
+The state as of 2026-08-06, from `pnpm launch:preflight -- production`. Every
+item here is a deliberate outstanding decision, not a defect.
+
+### Deployment (5)
+
+| Blocker | What clears it |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` is not a valid https origin | Register the production domain and set it |
+| `robots.txt` would ship `Disallow: /` | Follows automatically from the above, on a production build |
+| Stripe is in test mode | Live activation — a deliberate, separate launch step |
+| `STRIPE_WEBHOOK_SECRET` missing | Register the production webhook endpoint |
+| Content preflight reported 62 blocking issues | See below |
+
+Plus one warning that cannot be cleared by configuration alone: **nothing in
+this codebase can prove the configured R2 bucket is the permanent production
+one.** That must be confirmed by a human.
+
+### Content (62)
+
+Summarized; run `pnpm content:preflight -- production` for the itemized list.
+
+- Placeholder footer copyright, no published contact email, all 3 social
+  links inert.
+- 5 of 6 albums unverified, with placeholder artwork, no track listing, and
+  inert streaming links.
+- `the-long-room`'s one playable preview is live to the public but **not
+  confirmed as cleared for publication**.
+- Every album's pricing and credits unconfirmed; both donation commitments
+  unconfirmed.
+- Both artist portraits are placeholder frames; both biographies unconfirmed.
+- All 20 gallery frames are placeholders.
+- All 6 press entries unconfirmed with placeholder images.
+- 9 of 9 collaboration entries name a real person with an unconfirmed
+  relationship.
+
+## Manual QA matrix (Phase 10)
+
+**None of the rows below have been performed.** This is the checklist to work
+through before launch, not a record of results. Everything in Phase 10 that
+*was* verified — security headers on a real server, robots.txt and sitemap.xml
+in both configurations, rendered `<head>` and JSON-LD, builds with every
+integration absent — is stated as such in the completion notes.
+
+Earlier phases' matrices (Checkout, webhook, download, contact form, audio
+previews) remain valid and are not repeated here.
+
+### Public pages
+
+| Page | Check |
+| --- | --- |
+| `/` | Hero, featured release, previews, press, and footer all render; one H1 |
+| `/about` | Both portraits, biography, quote, press cards |
+| `/albums` | Every published album card links to a resolving detail page |
+| `/albums/[slug]` | Artwork, tracks, liner notes, credits, purchase panel, related |
+| `/across-the-years` | Editorial note visible; every unconfirmed entry keeps its caveat |
+| `/gallery` | Category tabs, grid, lightbox open/close/next/previous |
+| `/press` | Cards with links are live; cards without render inert |
+| `/contact` | Form, support tiles, donation disclosures, streaming chips |
+| 404 | An unknown URL and an unknown album slug both render their 404 |
+
+### Responsive widths
+
+Check each public page at **320 px, 375 px, 760 px, 1000 px, and desktop**:
+no horizontal page scroll, no overlapping text, no clipped artwork, wide
+content (track lists, tables, the gallery tab strip) scrolls inside its own
+container, and touch targets stay comfortably tappable.
+
+### Accessibility
+
+| Check | Expectation |
+| --- | --- |
+| Skip link | First Tab reveals "Skip to content"; activating it lands on `<main>` |
+| Keyboard navigation | Every page completable by keyboard; visible focus ring throughout |
+| Focus order | Follows visual order on every page |
+| Mobile menu | Focus moves in, is trapped, Escape closes, focus returns to the trigger |
+| Lightbox | Focus moves in and is trapped; arrows and Escape work; focus returns to the tile |
+| Audio controls | Play/pause/seek reachable and labelled; disabled previews announce why |
+| Forms | Every field labelled; errors announced and associated; focus moves to the summary |
+| Checkout controls | Format selector and quantity stepper operable by keyboard |
+| Download control | `aria-busy` while pending; failure announced via the live region |
+| Screen-reader labels | Inert links announce "link not yet available"; external links announce "opens in a new tab" |
+| Reduced motion | `prefers-reduced-motion: reduce` removes transitions; loading states are static |
+| Colour contrast | Verify against the approved palette on all five surfaces |
+| Status announcements | Loading, error, and success states reach a screen reader |
+
+### Integrations
+
+| Check | Expectation |
+| --- | --- |
+| Sanity published content | A Studio publish appears on the next reload in development |
+| Sanity unavailable | Pages still render with placeholder content; no error boundary |
+| Audio preview | Plays, seeks, and stops; only one clip plays at a time; stops on navigation |
+| Stripe test purchase | Test card completes and returns to `/purchase/success` |
+| Stripe webhook | The event verifies against the endpoint's own secret |
+| R2 download | The link is generated fresh, works once, and expires |
+| Contact delivery | The message arrives in the configured inbox |
+
+### Search and sharing
+
+| Check | Expectation |
+| --- | --- |
+| Metadata | Every public page has a unique title and description; the site name appears once |
+| Canonicals | Each page's canonical is its own absolute https URL |
+| Sitemap | `/sitemap.xml` lists 7 fixed routes + every published album, and nothing else |
+| Robots | `/robots.txt` allows `/` and disallows `/studio`, `/design-system`, `/purchase`, `/api` |
+| Social preview | Paste an album URL into a preview debugger — title, description, and artwork resolve |
+| No image, no breakage | A page with no social image previews cleanly rather than showing a broken asset |
+| Purchase success not indexed | `noindex` present; the URL never appears in a sitemap |
+| Studio not indexed | `/studio` disallowed and absent from the sitemap |
+| Structured data | Validate against Google's Rich Results Test; no offers, no unverified claims |
+| External links | Manually open every published press, social, and streaming link |
+
+## Owner handoff
+
+Written for Andre and Renee, and for whoever helps them maintain the site.
+**No secret value appears anywhere in this repository or this document.**
+
+### Editing website content
+
+All text and images live in **Sanity Studio**, at `/studio` on the site.
+Sign in with the account invited to the Sanity project.
+
+Changes are **not live until you press Publish.** The site shows published
+content only; drafts are never visible to visitors. After publishing, a change
+appears within about 10 minutes on the live site (immediately in local
+development).
+
+Content is organized by document type: Site settings (one document), Albums,
+Artist profiles, Gallery images, Press entries, and Collaborations.
+
+### The "verified" switch
+
+Most documents carry a **Verification** field. This is the site's honesty
+mechanism, not decoration:
+
+- **Unverified** content still displays, but with a visible "to be confirmed"
+  note, and it is excluded from search-engine structured data.
+- **Verified** removes the caveat and allows the content to be published as
+  fact.
+
+**Only mark something verified once you have actually confirmed it.** This
+matters most for collaboration history, album credits, donation commitments,
+and pricing.
+
+### Uploading preview audio
+
+1. Open the album in Studio, find the track, and turn on **Preview enabled**.
+2. Upload the excerpt as an MP3 (30–90 seconds — see
+   [Recommended clip specification](#recommended-clip-specification)).
+3. Set the preview verification to **verified** only once you have listened to
+   it and are happy for the public to hear it.
+4. Publish.
+
+**Preview audio and the paid download are two completely different things:**
+
+| | Preview | Paid download |
+| --- | --- | --- |
+| Where it lives | Sanity, public CDN | Cloudflare R2, private |
+| Who can hear it | Anyone | Only someone who paid |
+| Length | A short excerpt | The full album |
+| Uploaded via | Studio | Never through Studio — see below |
+
+**Never upload a full song as a preview.** A preview URL is public to anyone
+who views the page source.
+
+### Album pricing and Stripe IDs
+
+Prices are set per format on each album in Studio. Alongside them are fields
+holding **Stripe Price and Product IDs** and **R2 object keys**.
+
+**Do not edit, clear, or retype those ID fields.** They connect an album to
+the exact product a customer pays for and the exact file they receive.
+Changing one either breaks purchasing or — worse — points a purchase at the
+wrong file. If a price needs to change, that is a Stripe change first and a
+Studio change second: **ask the developer.**
+
+### Replacing album files
+
+The downloadable album ZIP is **not** uploaded through Studio. It lives in a
+private Cloudflare R2 bucket, and replacing it means uploading the new file
+and updating the object key, filename, and file size together. **This requires
+developer assistance** — a mismatch between the recorded size and the actual
+file is rejected by the download route on purpose.
+
+### Monitoring payments
+
+Sign in to the **Stripe Dashboard**. The test/live toggle at the top decides
+which world you are looking at — a test payment never appears in live mode and
+vice versa. Payments → All payments shows every transaction. Refunds are
+issued from the payment's own page.
+
+### Monitoring contact email
+
+Messages from the website form arrive in the inbox configured as the contact
+recipient. Hitting **Reply** replies to the visitor, not to the website.
+Nothing is stored anywhere else: **if the email is lost, the message is
+gone.** There is no admin inbox, database, or CRM.
+
+### Who owns what
+
+| Account | Holds | Owner |
+| --- | --- | --- |
+| Sanity | All site content | Band, with the developer invited |
+| Stripe | Payments, products, prices | **Band — this is the money account** |
+| Cloudflare R2 | Private album files | Band, with the developer invited |
+| Resend | Contact-form email delivery | Band |
+| Domain registrar | The web address | **Band — never the developer** |
+| Hosting | The deployed site | Band, with the developer invited |
+
+Every one of these should be registered under an account **Andre and Renee
+permanently own**, with the developer invited as a collaborator — never the
+other way round. A contributor leaving must never take an account with them.
+
+### Rotating an API key
+
+Always in this order, never revoke first:
+
+1. Generate a **new** key in the provider's dashboard.
+2. Update the environment variable on the hosting platform.
+3. Redeploy, and confirm the feature still works.
+4. **Only then** revoke the old key.
+
+Rotate immediately if a key is ever pasted into a chat, an email, a
+screenshot, or a support ticket.
+
+### When something goes wrong
+
+| Symptom | What to do |
+| --- | --- |
+| A customer's download failed | The link expires in ~5 minutes; ask them to click Download again on the same page. Their purchase stays valid. |
+| The customer closed the page | They need the Checkout return URL. There is no email recovery — **this is a known limitation.** Contact the developer. |
+| No contact emails arriving | Check spam, then Resend → Logs. If the domain shows unverified, DNS has changed — developer. |
+| The form says "not sent" | Delivery is genuinely unconfigured or down. The form is honest about this; nothing was silently lost. |
+| A page shows placeholder content | Sanity is unreachable or the document is unpublished. Check Publish first. |
+| An audio preview will not play | The file is missing or the preview is enabled with nothing uploaded. Run `pnpm audio:diagnose`. |
+| The whole site shows an error page | Developer. |
+
+### What always requires developer assistance
+
+Stripe or R2 ID fields; replacing an album ZIP; going live with payments;
+domain or DNS changes; rotating keys; any code, layout, or navigation change;
+anything in this README's launch checklists.
+
+## Real content still required from Andre and Renee
+
+Grouped by when it is needed. Nothing here can be supplied by the developer —
+every item is a decision or an asset only the artists have.
+
+### Required before launch
+
+| Item | Notes |
+| --- | --- |
+| Official artist-name presentation | Exact wording and punctuation for the wordmark, titles, and metadata |
+| Approved biographies | Individual and partnership; final wording, not a draft |
+| Approved portraits | One per artist, 4:5, print-quality |
+| Album titles and slugs | The slug becomes a permanent URL — changing it later breaks links |
+| Release dates or years | Per album |
+| Album descriptions | Per album; used on the page and as the meta description |
+| Album artwork | Per album, 4:5, plus alt text describing each image |
+| Track titles and order | Per album |
+| Preview excerpts + approval | Which 30–90 s of which tracks may be public |
+| Full download packages | The actual album ZIP per purchasable album |
+| Pricing per format | Final, confirmed prices |
+| Collaborator confirmation | For **each** of the 9 entries: the exact relationship, era, and permission to name that person |
+| Donation organization + wording | The named organization, the exact contribution terms, and legal sign-off on the tax statement |
+| Contact recipient | The inbox that receives every form message |
+| Domain ownership | Registered to the band |
+| Seller / business information | The legal entity behind the sale |
+| Refund policy | What a customer is entitled to |
+| Support process | Where a customer with a failed download should go |
+
+### Recommended before launch
+
+| Item | Notes |
+| --- | --- |
+| Gallery images | Real photographs to replace all 20 placeholder frames |
+| Photographer credits | Per image; a credit is often a licence condition |
+| Album credits | Written / produced / engineered / band, per album |
+| Liner notes | Per album |
+| Press links | Real URLs for the 6 entries currently inert |
+| Social links | Instagram, Spotify, Bandcamp — currently all inert |
+| Streaming links | Per album — currently all inert |
+| Site description | The one-line description used across metadata |
+| Footer copyright | Currently still says "design concept with placeholder content" |
+
+### Optional after launch
+
+Additional gallery collections and categories; further press entries;
+archival "road case" material; extra album formats beyond vinyl/CD/digital;
+a social-sharing image for non-album pages; a privacy policy, terms, and
+shipping/returns pages (the footer currently renders these as inert labels).
 
 ## Known issues or warnings
 

@@ -17,6 +17,8 @@
     "commerce:preflight": "sanity exec scripts/commerce-preflight.ts",
     "audio:diagnose": "sanity exec scripts/audio-diagnose.ts",
     "contact:diagnose": "sanity exec scripts/contact-diagnose.ts",
+    "content:preflight": "sanity exec scripts/content-preflight.ts",
+    "launch:preflight": "sanity exec scripts/launch-preflight.ts",
     "audio:test-clip": "node scripts/make-test-audio.mjs",
     "test": "vitest run"
   },

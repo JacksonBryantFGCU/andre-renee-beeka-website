@@ -21,6 +21,12 @@ import { collaborationEditorialNote } from "@/data/collaborations";
 import { donationCommitments } from "@/data/donations";
 import type { MediaRatio, MediaTreatment } from "@/data/types";
 
+/**
+ * Internal reference page. Not public content: excluded from the sitemap and
+ * `Disallow`ed in robots.txt via `NON_PUBLIC_PATH_PREFIXES`, plus this
+ * page-level `noindex` for the case where a crawler reaches it by link
+ * rather than by crawling. No canonical URL and no social metadata.
+ */
 export const metadata: Metadata = {
   title: "Design system",
   robots: { index: false, follow: false },

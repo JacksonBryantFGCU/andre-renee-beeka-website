@@ -16,15 +16,14 @@ import {
   yearsRoadCaseSection,
 } from "@/data/collaborations";
 import { roadCaseImages } from "@/data/gallery";
+import { routeMetadata } from "@/seo/route-metadata";
 
-export const metadata: Metadata = {
-  // Absolute so the root layout's "— {site name}" template is not appended on
-  // top of the name already in this title.
-  title: { absolute: yearsMeta.title },
+export async function generateMetadata(): Promise<Metadata> {
   // Deliberately generic: no collaborator name appears in metadata, because
-  // none of the relationships has been confirmed. No structured data either.
-  description: yearsMeta.description,
-};
+  // none of the relationships has been confirmed. No structured data either,
+  // and no social image — see src/seo/structured-data.ts.
+  return routeMetadata({ description: yearsMeta.description, path: "/across-the-years" });
+}
 
 /**
  * /across-the-years — the approved v3 archive page.

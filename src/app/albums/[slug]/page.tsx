@@ -18,8 +18,16 @@ import {
   getAlbumBySlug,
   getAlbumSlugs,
   getRelatedAlbums,
-  getSiteSettings,
 } from "@/content";
+import { JsonLdScript } from "@/seo/JsonLdScript";
+import { buildRouteMetadata } from "@/seo/metadata";
+import { getSeoContext } from "@/seo/route-metadata";
+import { getMetadataOrigin } from "@/seo/site-url";
+import {
+  buildBreadcrumbJsonLd,
+  buildMusicAlbumJsonLd,
+  verifiedImageUrl,
+} from "@/seo/structured-data";
 
 /**
  * Static params come from Sanity when configured and populated, and from the
@@ -32,22 +40,42 @@ export async function generateStaticParams() {
   return Array.from(new Set(slugs)).map((slug) => ({ slug }));
 }
 
+/**
+ * Album metadata is built only from content that is safe to publish: the
+ * title, the album's own description, and its cover artwork when a real
+ * image (not a placeholder frame) has been supplied.
+ *
+ * Never included: pricing or format configuration, Stripe Price/Product IDs,
+ * R2 object keys, the donation organization (unconfirmed), credits
+ * (unconfirmed), or any collaborator relationship. The release year is not
+ * put in the description either — `releaseDate` falls back to "Release date
+ * TBA" for unseeded albums, and a metadata description is the wrong place to
+ * carry a "to be confirmed" caveat.
+ */
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [album, { settings }] = await Promise.all([getAlbumBySlug(slug), getSiteSettings()]);
+  const [album, seo] = await Promise.all([getAlbumBySlug(slug), getSeoContext()]);
 
+  // An unknown slug renders the 404 below; returning bare metadata here keeps
+  // the site defaults rather than describing a page that does not exist.
   if (!album) return {};
 
-  return {
-    // Absolute so the root layout's "— {site name}" template is not appended
-    // on top of the name already in this title.
-    title: { absolute: `${album.title} | ${settings.name}` },
+  const coverUrl = verifiedImageUrl(album.cover);
+
+  return buildRouteMetadata(seo, {
+    title: album.title,
     description: album.description,
-  };
+    path: `/albums/${album.slug}`,
+    openGraphType: "music.album",
+    image:
+      coverUrl && album.cover.kind === "image"
+        ? { url: coverUrl, alt: album.cover.alt }
+        : null,
+  });
 }
 
 export default async function AlbumPage({
@@ -65,12 +93,33 @@ export default async function AlbumPage({
 
   const commitment = album.donationCommitment;
   const related = await getRelatedAlbums(album.slug);
+  const origin = getMetadataOrigin();
   const runtime = totalRuntimeMinutes(album);
   const plannedPreviews = album.tracks.filter((track) => track.hasPreview).length;
   const availablePreviews = album.tracks.filter((track) => track.previewUrl).length;
 
   return (
     <>
+      {/* Mirrors the visible breadcrumb trail below — navigation structure
+          only, no factual claims. The MusicAlbum node is emitted only for a
+          verified album; today none is, so it renders nothing. */}
+      <JsonLdScript
+        data={buildBreadcrumbJsonLd(
+          [
+            { name: "Home", path: "/" },
+            { name: "Albums", path: "/albums" },
+            { name: album.title },
+          ],
+          origin,
+        )}
+      />
+      <JsonLdScript
+        data={buildMusicAlbumJsonLd(album, {
+          origin,
+          imageUrl: verifiedImageUrl(album.cover),
+        })}
+      />
+
       <div className="bg-amp-black text-cream">
         <Container className="py-[18px]">
           <Breadcrumbs
