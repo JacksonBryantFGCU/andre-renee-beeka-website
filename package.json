@@ -11,9 +11,15 @@
     "sanity:schema:extract": "sanity schemas extract",
     "sanity:typegen": "sanity schemas extract && sanity typegen generate",
     "sanity:seed": "sanity exec scripts/seed.ts --with-user-token",
-    "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts"
+    "sanity:diagnose-album": "sanity exec scripts/diagnose-album.ts",
+    "commerce:diagnose": "sanity exec scripts/commerce-diagnose.ts",
+    "commerce:r2-download-test": "sanity exec scripts/commerce-r2-download-test.ts",
+    "commerce:preflight": "sanity exec scripts/commerce-preflight.ts",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1103.0",
+    "@aws-sdk/s3-request-presigner": "^3.1103.0",
     "@sanity/image-url": "^2.1.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.28.0",
@@ -22,6 +28,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sanity": "^5.31.1",
+    "server-only": "^0.0.1",
+    "stripe": "^22.4.0",
     "styled-components": "^6.4.4",
     "tailwind-merge": "^3.6.0",
     "zod": "^4.4.3"
@@ -37,6 +45,7 @@
     "prettier": "^3.9.6",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.10"
   }
 }

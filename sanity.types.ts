@@ -376,6 +376,17 @@ export type AlbumFormat = {
   enabled?: boolean;
   displayOrder?: number;
   verification?: Verification;
+  commerceEnabled?: boolean;
+  stripePriceId?: string;
+  stripeProductId?: string;
+  unitAmount?: number;
+  r2ObjectKey?: string;
+  downloadFilename?: string;
+  contentType?: "application/zip" | "audio/flac" | "audio/wav" | "audio/mpeg";
+  approxFileSizeBytes?: number;
+  downloadEnabled?: boolean;
+  internalFulfillmentNote?: string;
+  commerceVerificationStatus?: "unverified" | "verified";
 };
 
 export type StreamingLink = {
@@ -677,7 +688,7 @@ export type ARTIST_PROFILES_QUERY_RESULT = Array<{
 
 // Source: src/sanity/lib/queries.ts
 // Variable: FEATURED_ALBUM_QUERY
-// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type FEATURED_ALBUM_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -702,6 +713,17 @@ export type FEATURED_ALBUM_QUERY_RESULT = {
     physical: boolean | null;
     enabled: boolean | null;
     displayOrder: number | null;
+    commerceEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType:
+      "application/zip" | "audio/flac" | "audio/mpeg" | "audio/wav" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;
@@ -812,7 +834,7 @@ export type FEATURED_ALBUM_QUERY_RESULT = {
 
 // Source: src/sanity/lib/queries.ts
 // Variable: ALBUMS_QUERY
-// Query: *[_type == "album" && defined(slug.current)] | order(releaseDate desc) {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && defined(slug.current)] | order(releaseDate desc) {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
 export type ALBUMS_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
@@ -837,6 +859,17 @@ export type ALBUMS_QUERY_RESULT = Array<{
     physical: boolean | null;
     enabled: boolean | null;
     displayOrder: number | null;
+    commerceEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType:
+      "application/zip" | "audio/flac" | "audio/mpeg" | "audio/wav" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;
@@ -884,7 +917,7 @@ export type ALBUM_SLUGS_QUERY_RESULT = Array<string | null>;
 
 // Source: src/sanity/lib/queries.ts
 // Variable: ALBUM_BY_SLUG_QUERY
-// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type ALBUM_BY_SLUG_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -909,6 +942,17 @@ export type ALBUM_BY_SLUG_QUERY_RESULT = {
     physical: boolean | null;
     enabled: boolean | null;
     displayOrder: number | null;
+    commerceEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType:
+      "application/zip" | "audio/flac" | "audio/mpeg" | "audio/wav" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;
@@ -1019,7 +1063,7 @@ export type ALBUM_BY_SLUG_QUERY_RESULT = {
 
 // Source: src/sanity/lib/queries.ts
 // Variable: RELATED_ALBUMS_QUERY
-// Query: *[_type == "album" && slug.current == $slug][0].relatedAlbums[]-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && slug.current == $slug][0].relatedAlbums[]-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
 export type RELATED_ALBUMS_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
@@ -1044,6 +1088,17 @@ export type RELATED_ALBUMS_QUERY_RESULT = Array<{
     physical: boolean | null;
     enabled: boolean | null;
     displayOrder: number | null;
+    commerceEnabled: boolean | null;
+    stripePriceId: string | null;
+    stripeProductId: string | null;
+    unitAmount: number | null;
+    r2ObjectKey: string | null;
+    downloadFilename: string | null;
+    contentType:
+      "application/zip" | "audio/flac" | "audio/mpeg" | "audio/wav" | null;
+    approxFileSizeBytes: number | null;
+    downloadEnabled: boolean | null;
+    commerceVerificationStatus: "unverified" | "verified" | null;
     verification: {
       status: "unverified" | "verified" | null;
       note: string | null;
@@ -1303,7 +1358,7 @@ export type PRESS_ENTRIES_QUERY_RESULT = Array<{
 
 // Source: src/sanity/lib/queries.ts
 // Variable: PRESS_ENTRY_BY_SLUG_QUERY
-// Query: *[_type == "pressEntry" && slug.current == $slug][0]{    ...{  _id,  title,  "slug": slug.current,  entryType,  excerpt,  coverImage { asset, hotspot, crop },  coverAlt,  publicationName,  authorName,  publishedAt,  externalUrl,  featured,  verification { status, note, verifiedAt, verifiedBy }},    body,    relatedAlbum-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }},    seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex}  }
+// Query: *[_type == "pressEntry" && slug.current == $slug][0]{    ...{  _id,  title,  "slug": slug.current,  entryType,  excerpt,  coverImage { asset, hotspot, crop },  coverAlt,  publicationName,  authorName,  publishedAt,  externalUrl,  featured,  verification { status, note, verifiedAt, verifiedBy }},    body,    relatedAlbum-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }},    seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex}  }
 export type PRESS_ENTRY_BY_SLUG_QUERY_RESULT = {
   _id: string;
   title: string | null;
@@ -1369,6 +1424,17 @@ export type PRESS_ENTRY_BY_SLUG_QUERY_RESULT = {
       physical: boolean | null;
       enabled: boolean | null;
       displayOrder: number | null;
+      commerceEnabled: boolean | null;
+      stripePriceId: string | null;
+      stripeProductId: string | null;
+      unitAmount: number | null;
+      r2ObjectKey: string | null;
+      downloadFilename: string | null;
+      contentType:
+        "application/zip" | "audio/flac" | "audio/mpeg" | "audio/wav" | null;
+      approxFileSizeBytes: number | null;
+      downloadEnabled: boolean | null;
+      commerceVerificationStatus: "unverified" | "verified" | null;
       verification: {
         status: "unverified" | "verified" | null;
         note: string | null;

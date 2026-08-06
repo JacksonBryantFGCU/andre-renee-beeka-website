@@ -13,6 +13,26 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async headers() {
+    return [
+      {
+        // The Checkout return page carries a `session_id` query parameter.
+        // It already sets a page-level `robots: noindex` (see
+        // `src/app/purchase/success/page.tsx`); these headers additionally
+        // stop an intermediate cache from storing a response tied to one
+        // customer's Session and stop the URL (with its query string) from
+        // leaking via a Referer header if this page ever gains an outbound
+        // link. See README "HTTP caching and privacy headers" for the full
+        // reasoning, including why the Session ID is not scrubbed from the
+        // visible URL via `history.replaceState`.
+        source: "/purchase/success",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

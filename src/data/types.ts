@@ -6,6 +6,7 @@
  * be satisfied by Sanity documents. Components must depend on these types only,
  * never on the placeholder modules directly, so the swap requires no UI changes.
  */
+import type { CommerceReadinessState } from "@/commerce/types";
 
 /* -------------------------------------------------------------------------- */
 /* Verification                                                                */
@@ -128,6 +129,13 @@ export interface AlbumFormat extends Verifiable {
   label: string;
   /** Price in USD. Unverified until the artists confirm pricing. */
   price: number;
+  /**
+   * Public-safe summary of digital-purchase readiness for this format,
+   * computed server-side by `src/commerce/readiness.ts`. Always `"physical"`
+   * for non-digital formats. Carries no Stripe/R2 identifiers, amounts, or
+   * file information — those stay server-only, see `src/commerce/types.ts`.
+   */
+  commerceReadiness: CommerceReadinessState;
 }
 
 export interface Track {

@@ -52,10 +52,13 @@ export async function generateMetadata({
 
 export default async function AlbumPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ checkout?: string }>;
 }) {
   const { slug } = await params;
+  const { checkout } = await searchParams;
   const album = await getAlbumBySlug(slug);
 
   if (!album) notFound();
@@ -118,7 +121,11 @@ export default async function AlbumPage({
               {album.description}
             </Text>
 
-            <PurchasePanel album={album} className="mt-[30px]" />
+            <PurchasePanel
+              album={album}
+              cancelled={checkout === "cancelled"}
+              className="mt-[30px]"
+            />
 
             {commitment ? (
               <DonationDisclosure className="mt-[22px]" commitment={commitment} />

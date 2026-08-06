@@ -1,3 +1,5 @@
+import { resolveCommerceReadiness } from "@/commerce/readiness";
+import { mapSanityFormatToTrustedCommerceFormat } from "@/commerce/sanity-mapping";
 import type {
   Album,
   AlbumAvailability,
@@ -25,6 +27,12 @@ const AVAILABILITY_MAP: Record<string, AlbumAvailability> = {
 /** Only formats the UI currently renders. "other" formats are excluded until the UI supports them. */
 const SUPPORTED_FORMAT_IDS = new Set(["vinyl", "cd", "digital"]);
 
+/**
+ * `normalizeFormats` is the one place raw Stripe/R2 identifiers from Sanity
+ * flow through this module — `mapSanityFormatToTrustedCommerceFormat` reads
+ * them, `resolveCommerceReadiness` consumes them, and only the resulting
+ * public `commerceReadiness` enum survives into the returned `AlbumFormat`.
+ */
 function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
   return (sanity ?? [])
     .filter((f): f is NonNullable<typeof f> => Boolean(f?.formatType && SUPPORTED_FORMAT_IDS.has(f.formatType)))
@@ -34,6 +42,7 @@ function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
       id: f.formatType as AlbumFormat["id"],
       label: f.label || f.formatType!,
       price: f.price ?? 0,
+      commerceReadiness: resolveCommerceReadiness(mapSanityFormatToTrustedCommerceFormat(f)).state,
       ...toVerifiable(f.verification),
     }));
 }
