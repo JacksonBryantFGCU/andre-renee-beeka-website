@@ -37,8 +37,11 @@ const chip =
  * A contact email only ever renders as a real `mailto:` link when the
  * settings singleton supplies one that looks valid — see
  * `normalizeContactEmail`. There is otherwise still no address printed and
- * no show dates claimed. The form itself stays a pure client-side prototype
- * (see ContactForm) — no server action, API route, or delivery of any kind.
+ * no show dates claimed. The form submits to `POST /api/contact`, which
+ * delivers to a fixed, server-configured recipient; that same CMS address,
+ * when present, is passed down purely as a direct alternative to offer if
+ * delivery fails. The page never learns anything about the mail
+ * configuration itself.
  */
 export default async function ContactPage() {
   const [{ streamingLinks, contactEmail, contactLabel, shippingSummary }, albums] = await Promise.all([
@@ -184,11 +187,11 @@ export default async function ContactPage() {
             {contactFormContent.body}
           </Text>
           <Meta className="mt-[18px] block text-graphite" size="sm">
-            {contactFormContent.notConnectedNotice}
+            {contactFormContent.privacyNote}
           </Meta>
         </div>
 
-        <ContactForm />
+        <ContactForm fallbackEmail={contactEmail} />
       </Section>
     </>
   );

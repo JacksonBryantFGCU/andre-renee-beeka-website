@@ -1,25 +1,35 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
+import {
+  mapSubmissionResponse,
+  resolveInquiryType,
+  validateContactFormValues,
+  type ContactErrorCode,
+  type ContactFieldErrors,
+  type ContactFieldName,
+  type ContactSubmissionOutcome,
+} from "@/contact/form-state";
+import { CONTACT_INQUIRY_TYPES, DEFAULT_CONTACT_INQUIRY_TYPE } from "@/contact/inquiry-types";
 import { contactFormContent } from "@/data/contact";
-
-type FieldName = "name" | "email" | "message" | "consent";
-type Errors = Partial<Record<FieldName, string>>;
 
 const field =
   "w-full border border-sand bg-sleeve px-[14px] text-[17px] text-ink " +
-  "aria-[invalid=true]:border-denim-deep";
+  "aria-[invalid=true]:border-denim-deep disabled:cursor-not-allowed disabled:opacity-60";
 
 const label =
   "mb-[8px] block font-meta text-[17px] tracking-[0.1em] text-graphite uppercase";
 
-/** Email shape only — the real check is whether a message can be delivered. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type SubmitState =
+  | { phase: "idle" }
+  | { phase: "submitting" }
+  | { phase: "success" }
+  | { phase: "error"; code: ContactErrorCode };
 
 function RequiredMark() {
   return (
@@ -30,60 +40,128 @@ function RequiredMark() {
   );
 }
 
+interface ContactFormProps {
+  /**
+   * A published contact address, when the CMS supplies a valid one. Offered
+   * as a direct alternative only if the form itself cannot deliver — never
+   * an unverified or invented address.
+   */
+  fallbackEmail?: string | null;
+}
+
 /**
- * Contact form — visual and validation prototype only.
+ * Contact form — submits to `POST /api/contact`, which delivers the message
+ * to the site's fixed, server-configured recipient.
  *
- * DEFERRED: submission is not integrated. There is no API route, server
- * action, mail provider, or spam check behind this form, and adding one is a
- * later phase. Submitting validates locally, then says plainly that nothing was
- * sent. It must never claim a message was delivered.
+ * This component knows nothing about how delivery works: not the provider,
+ * not the destination address, not the sender address, and certainly not the
+ * API key. It sends the visitor's own input and renders whichever coarse
+ * outcome code the server returns.
  *
- * Values are read from the submitted form rather than mirrored into state, so
- * nothing typed here is retained anywhere.
+ * Success is only ever claimed on an explicit confirmation from the server.
+ * Every other outcome says plainly that nothing was sent, and the entered
+ * values are kept so the visitor can retry without retyping.
  */
-export function ContactForm() {
-  const [errors, setErrors] = useState<Errors>({});
-  const [submitted, setSubmitted] = useState(false);
+export function ContactForm({ fallbackEmail }: ContactFormProps) {
+  const [errors, setErrors] = useState<ContactFieldErrors>({});
+  const [state, setState] = useState<SubmitState>({ phase: "idle" });
   const summaryRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   const formId = useId();
 
+  /**
+   * When the form became interactive. Sent so the server can discard a
+   * submission completed implausibly fast. Set in an effect rather than at
+   * render so it reflects the browser's clock, not the server's.
+   */
+  const formStartedAt = useRef<number | null>(null);
+  useEffect(() => {
+    formStartedAt.current = Date.now();
+  }, []);
+
   const id = (name: string) => `${formId}-${name}`;
-  const errorId = (name: FieldName) => `${formId}-${name}-error`;
+  const errorId = (name: ContactFieldName) => `${formId}-${name}-error`;
+  const submitting = state.phase === "submitting";
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    // No request is made: nothing may leave the page.
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Guards against a double submit from a fast second click or Enter press.
+    if (submitting) return;
 
-    const data = new FormData(event.currentTarget);
-    const next: Errors = {};
+    const form = event.currentTarget;
+    const data = new FormData(form);
 
-    const name = String(data.get("name") ?? "").trim();
-    const email = String(data.get("email") ?? "").trim();
-    const message = String(data.get("message") ?? "").trim();
+    const values = {
+      name: String(data.get("name") ?? ""),
+      email: String(data.get("email") ?? ""),
+      inquiryType: String(data.get("inquiryType") ?? DEFAULT_CONTACT_INQUIRY_TYPE),
+      message: String(data.get("message") ?? ""),
+      consent: Boolean(data.get("consent")),
+    };
 
-    if (!name) next.name = "Enter your name.";
-    if (!email) next.email = "Enter your email address.";
-    else if (!EMAIL.test(email)) next.email = "Enter a valid email address.";
-    if (!message) next.message = "Enter a message.";
-    if (!data.get("consent")) {
-      next.consent = "Tick the box so Andre and Renee can reply.";
-    }
+    const nextErrors = validateContactFormValues(values);
+    setErrors(nextErrors);
 
-    setErrors(next);
-    const valid = Object.keys(next).length === 0;
-    setSubmitted(valid);
-
-    if (!valid) {
-      // Move the user to the summary so the failure is not silent.
+    if (Object.keys(nextErrors).length > 0) {
+      setState({ phase: "idle" });
+      // Move the visitor to the summary so the failure is not silent.
       requestAnimationFrame(() => summaryRef.current?.focus());
+      return;
     }
+
+    setState({ phase: "submitting" });
+
+    let outcome: ContactSubmissionOutcome;
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          inquiryType: resolveInquiryType(values.inquiryType, DEFAULT_CONTACT_INQUIRY_TYPE),
+          message: values.message,
+          consent: true,
+          // Honeypot: submitted deliberately, and empty for any real visitor.
+          companyWebsite: String(data.get("companyWebsite") ?? ""),
+          ...(formStartedAt.current !== null ? { formStartedAt: formStartedAt.current } : {}),
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      outcome = mapSubmissionResponse(response.status, payload);
+    } catch {
+      // The request never reached the server. Nothing was sent.
+      outcome = { status: "error", code: "network" } as const;
+    }
+
+    if (outcome.status === "success") {
+      setErrors({});
+      setState({ phase: "success" });
+      // Only a confirmed send clears what the visitor typed.
+      form.reset();
+      formStartedAt.current = Date.now();
+    } else {
+      if (outcome.code === "validation" && outcome.fields?.length) {
+        setErrors(
+          Object.fromEntries(
+            outcome.fields.map((name) => [name, "Check this field and try again."]),
+          ) as ContactFieldErrors,
+        );
+      }
+      setState({ phase: "error", code: outcome.code });
+    }
+
+    // Send focus to the outcome only once the request has settled, so it is
+    // never moved out from under someone still typing.
+    requestAnimationFrame(() => resultRef.current?.focus());
   }
 
   const errorEntries = (
-    ["name", "email", "message", "consent"] as FieldName[]
+    ["name", "email", "message", "consent"] as ContactFieldName[]
   ).flatMap((name) => (errors[name] ? [[name, errors[name]!] as const] : []));
 
-  const describedBy = (name: FieldName) =>
+  const describedBy = (name: ContactFieldName) =>
     errors[name] ? errorId(name) : undefined;
 
   return (
@@ -117,17 +195,20 @@ export function ContactForm() {
 
       <form className="grid gap-[20px]" noValidate onSubmit={handleSubmit}>
         <div>
-          <label className={label} htmlFor={id("topic")}>
+          <label className={label} htmlFor={id("inquiryType")}>
             {contactFormContent.labels.topic}
           </label>
           <select
             className={cn(field, "h-[52px]")}
-            defaultValue={contactFormContent.topics[0]}
-            id={id("topic")}
-            name="topic"
+            defaultValue={DEFAULT_CONTACT_INQUIRY_TYPE}
+            disabled={submitting}
+            id={id("inquiryType")}
+            name="inquiryType"
           >
-            {contactFormContent.topics.map((topic) => (
-              <option key={topic}>{topic}</option>
+            {CONTACT_INQUIRY_TYPES.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.label}
+              </option>
             ))}
           </select>
         </div>
@@ -141,7 +222,9 @@ export function ContactForm() {
             <input
               aria-describedby={describedBy("name")}
               aria-invalid={Boolean(errors.name)}
+              autoComplete="name"
               className={cn(field, "h-[52px]")}
+              disabled={submitting}
               id={id("name")}
               name="name"
               required
@@ -161,8 +244,11 @@ export function ContactForm() {
             <input
               aria-describedby={describedBy("email")}
               aria-invalid={Boolean(errors.email)}
+              autoComplete="email"
               className={cn(field, "h-[52px]")}
+              disabled={submitting}
               id={id("email")}
+              inputMode="email"
               name="email"
               required
               type="email"
@@ -184,6 +270,7 @@ export function ContactForm() {
             aria-describedby={describedBy("message")}
             aria-invalid={Boolean(errors.message)}
             className={cn(field, "resize-y py-[14px] leading-[1.6]")}
+            disabled={submitting}
             id={id("message")}
             name="message"
             required
@@ -196,6 +283,28 @@ export function ContactForm() {
           ) : null}
         </div>
 
+        {/*
+          Honeypot. `aria-hidden` plus `tabIndex={-1}` keep it out of the
+          accessibility tree and the focus order entirely, so it is never
+          announced or reachable by keyboard, while remaining a real form
+          control that submits its (empty) value for the server to check.
+          `hidden` alone is avoided because some bots skip hidden inputs.
+        */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-[9999px] h-px w-px overflow-hidden opacity-0"
+        >
+          <label htmlFor={id("companyWebsite")}>Company website</label>
+          <input
+            autoComplete="off"
+            defaultValue=""
+            id={id("companyWebsite")}
+            name="companyWebsite"
+            tabIndex={-1}
+            type="text"
+          />
+        </div>
+
         <div>
           <label
             className="flex items-start gap-[12px] text-[16px] leading-[1.6] text-ink-soft"
@@ -205,6 +314,7 @@ export function ContactForm() {
               aria-describedby={describedBy("consent")}
               aria-invalid={Boolean(errors.consent)}
               className="mt-[3px] h-[18px] w-[18px] shrink-0 accent-stage-blue"
+              disabled={submitting}
               id={id("consent")}
               name="consent"
               type="checkbox"
@@ -222,24 +332,56 @@ export function ContactForm() {
         </div>
 
         <div className="flex flex-wrap items-center gap-[14px]">
-          {/* No loading state: there is no request to wait for. */}
-          <Button size="lg" type="submit" variant="primary">
-            {contactFormContent.labels.submit}
+          <Button disabled={submitting} size="lg" type="submit" variant="primary">
+            {submitting
+              ? contactFormContent.labels.submitting
+              : contactFormContent.labels.submit}
           </Button>
-          <Meta className="text-graphite" size="sm" tracking="tight">
-            Prototype form — not connected
-          </Meta>
+          {submitting ? (
+            <Meta className="text-graphite" size="sm" tracking="tight">
+              {contactFormContent.status.submitting}
+            </Meta>
+          ) : null}
         </div>
 
-        <div aria-live="polite" role="status">
-          {submitted ? (
+        {/*
+          One live region for every outcome. `polite` so it is announced at a
+          natural pause rather than interrupting, and `tabIndex={-1}` so focus
+          can be placed on the result once the request has settled.
+        */}
+        <div aria-live="polite" ref={resultRef} role="status" tabIndex={-1}>
+          {state.phase === "success" ? (
             <div className="border border-sand bg-sleeve px-[20px] py-[18px]">
               <Heading as="p" size="item">
-                Nothing was sent
+                {contactFormContent.status.successHeading}
               </Heading>
               <Text className="mt-[8px] text-ink-soft" size="sm">
-                {contactFormContent.notConnectedNotice}
+                {contactFormContent.status.successBody}
               </Text>
+            </div>
+          ) : null}
+
+          {state.phase === "error" ? (
+            <div className="border-l-[3px] border-denim-deep bg-sleeve px-[20px] py-[18px]">
+              <Heading as="p" size="item">
+                {contactFormContent.status.errorHeading}
+              </Heading>
+              <Text className="mt-[8px] text-ink-soft" size="sm">
+                {contactFormContent.status.errors[state.code]}
+              </Text>
+              {fallbackEmail &&
+              (state.code === "deliveryUnavailable" || state.code === "deliveryFailed") ? (
+                <Text className="mt-[8px] text-ink-soft" size="sm">
+                  You can email{" "}
+                  <a
+                    className="text-denim underline underline-offset-[3px]"
+                    href={`mailto:${fallbackEmail}`}
+                  >
+                    {fallbackEmail}
+                  </a>{" "}
+                  directly instead.
+                </Text>
+              ) : null}
             </div>
           ) : null}
         </div>
