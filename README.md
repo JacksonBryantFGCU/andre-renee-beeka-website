@@ -734,6 +734,158 @@ Not implemented in Phase 7C, deferred to Phase 7D:
   codes, or automatic tax
 - Any live payment
 
+### Phase 7D: Stripe webhook and secure digital-download fulfillment
+
+Phase 7D adds a verified Stripe webhook and lets a customer who completed a
+**test-mode** Checkout actually download the (dummy) file, without adding a
+database, customer accounts, or email.
+
+**Webhook architecture** (`src/app/api/stripe/webhook/route.ts`, `runtime =
+"nodejs"`):
+
+1. Reads the exact raw request body via `request.text()` — never
+   `request.json()` first, since Stripe signs the raw bytes and re-serialized
+   JSON would not match.
+2. Verifies the `Stripe-Signature` header against `STRIPE_WEBHOOK_SECRET`
+   using the Stripe SDK's own `webhooks.constructEventAsync`
+   (`src/commerce/webhook-verify.ts`) — a missing/invalid signature is
+   rejected (400) before any event data is trusted; a missing/malformed
+   webhook secret or an unreachable Stripe client fails safely (503) rather
+   than ever accepting an unverified event.
+3. For `checkout.session.completed` and
+   `checkout.session.async_payment_succeeded`, re-verifies the referenced
+   Session **directly against Stripe** using the same
+   `verifyCheckoutSession` (Phase 7C) the success page and download endpoint
+   use — the event payload's own fields (amount, metadata, status) are never
+   trusted, only its Session ID is used to re-fetch the truth.
+4. For `checkout.session.async_payment_failed`, no verification or
+   fulfillment eligibility is granted — a sanitized development log only.
+5. Any other event type is safely ignored with a fast `200`.
+6. The response is always a fast `2xx` for anything safely handled or safely
+   ignored, and the route never redirects or exposes a stack trace.
+
+**Why the webhook does not perform fulfillment.** This route makes no
+irreversible local mutation — it does not send email, upload/move/delete an
+R2 object, or persist anything — so re-running it for the same event (or a
+genuine Stripe retry) is harmless by construction. There is deliberately no
+event-id deduplication table: durable dedup requires a persistent store,
+which is out of scope for this phase (see "What this means in practice"
+below). The webhook's job here is limited to *verified, sanitized logging*
+of what Stripe says happened — actual fulfillment happens later, on demand,
+when the customer clicks **Download Album**, which independently
+re-authorizes from scratch.
+
+#### V1 Session-based entitlement model
+
+**There is no order database in this phase.** The Stripe Checkout Session
+itself is the only entitlement record:
+
+- `POST /api/download` accepts only `{ sessionId }`. Every call
+  independently re-verifies that Session against Stripe and re-resolves the
+  trusted Sanity commerce record — see
+  `src/commerce/download-authorization.ts`'s `authorizeDigitalDownload`,
+  which never trusts a prior verification (not the webhook's, not an
+  earlier call to itself, not the success page's).
+- A **paid** Session for a `testReady` digital format is, by itself,
+  sufficient authorization for a short-lived download link — for as long as
+  that Session and its underlying Sanity commerce configuration remain
+  valid and unchanged.
+
+**What this means in practice** (documented here deliberately, not glossed
+over):
+
+- The application has no independent, long-term purchase history — nothing
+  is recorded anywhere outside Stripe's own Dashboard.
+- There is no account-based redownload — there are no customer accounts.
+- There is no email recovery link — no email is ever sent.
+- **The same valid paid Checkout Session can be used to request more than
+  one short-lived download link**, for as long as that Session stays valid.
+  This is not a one-time-use entitlement, and the UI does not claim it is.
+- Webhook processing is verified and safe, but produces no durable local
+  fulfillment record — there is nothing in this application a customer
+  support request could look up by order number.
+
+None of this is a placeholder oversight to be silently relied on — it is the
+explicit, intentional scope of a V1 that has no database. A durable order
+table, real entitlements, and account-based access are future work.
+
+**Fulfillment authorization** (`authorizeDigitalDownload(sessionId)`,
+`src/commerce/download-authorization.ts`) re-derives everything from the
+Session ID alone, in order: validates the Session ID's shape; re-verifies
+the Session via `verifyCheckoutSession` and requires `validPaid`;
+independently re-resolves the trusted Sanity commerce record for the
+Session's `albumSlug`/`formatId` (which, by construction, only resolves
+`ok: true` for a digital, commerce-enabled, download-enabled, verified,
+`testReady` format — see `src/commerce/readiness.ts`); re-checks the
+resolved Price's amount/currency against what the Session was actually
+charged; issues an R2 `HEAD` request for the private object and requires it
+to exist, and compares its returned content type (and, when available, its
+size) against the trusted Sanity configuration. Any mismatch anywhere in
+this chain fails closed with a sanitized reason — see the
+`DownloadAuthorizationFailureReason` union in that file for the full list.
+
+**Download endpoint** (`POST /api/download`,
+`src/app/api/download/route.ts`, `runtime = "nodejs"`):
+
+- Accepts exactly `{ sessionId }` — no album slug, format ID, object key,
+  filename, or expiration. `src/commerce/download-request.ts`'s `.strict()`
+  schema rejects any other property outright.
+- Requires `application/json` and the canonical same-origin check (same
+  `src/commerce/origin.ts` Phase 7C built).
+- Calls `authorizeDigitalDownload`, then — only on success — generates a
+  short-lived presigned R2 URL via the existing
+  `createPresignedDownloadUrl` (Phase 7B), using the application's existing
+  filename/content-type safety helpers and default ~300-second expiration
+  policy. The browser cannot choose an expiration.
+- Responds with `{ downloadUrl, expiresAt, filename }` only — never a raw
+  R2 key, never Stripe internals — and sets `Cache-Control: no-store` on
+  every response, success or failure.
+- Is POST-only by design: a GET endpoint with the Session ID (or worse, a
+  download URL) in the query string would leak through browser history,
+  proxy/server access logs, and `Referer` headers.
+
+**Signed-URL bearer-token limitation**, inherited unchanged from Phase 7B:
+the presigned URL is a bearer credential for its lifetime — anyone holding
+it can use it, and it is reusable (not single-use) until it expires. The
+Download Album UI never claims otherwise.
+
+**Success-page UI** (`/purchase/success` + `DownloadAction`,
+`src/components/purchase/DownloadAction.tsx`): for a `validPaid` verified
+Session, the server-rendered page passes only the Session ID — already
+public in the page's own URL, nothing more sensitive — to a small Client
+Component. That component shows a loading state, blocks duplicate clicks,
+`POST`s to `/api/download` on click, and on success navigates the browser to
+the returned temporary URL and displays the filename and an expiry notice.
+No presigned URL or object key is ever embedded during server rendering or
+placed in props/HTML ahead of the click. A failed authorization/presign
+attempt shows a sanitized, retryable error. A customer may click **Download
+Album** again at any time the Session remains valid and paid — the UI
+explicitly invites this rather than pretending the link is single-use. An
+unpaid/invalid Session never renders the Download Album action at all.
+
+**Duplicate webhook behavior.** Stripe may redeliver the same event, and a
+customer/developer may manually replay one from the Dashboard or the Stripe
+CLI. Because the webhook performs no mutation, redelivery just re-runs the
+same safe, read-only verification and returns `200` again — there is no
+"already processed" state to conflict with. This is intentionally different
+from typical webhook advice to deduplicate by event ID; that pattern
+requires a persistent store this phase does not have, and is explicitly
+deferred rather than faked.
+
+### Phase 7D boundaries
+
+Not implemented in Phase 7D, and out of scope until a durable order
+database exists:
+
+- Live-mode payments of any kind
+- Customer accounts or account-based purchase history
+- Email delivery, including resend-download emails
+- A full order database or durable, persistent entitlement records
+- Durable webhook event-id deduplication (requires a persistent store)
+- Shopping cart, quantity selection, physical-product fulfillment, shipping
+- Refund automation, tax automation
+- Permanent (non-expiring) download URLs, or a public R2 bucket
+
 ## Current integration status
 
 - The public UI (all routes above) is complete and reads exclusively from
@@ -767,13 +919,16 @@ Not implemented, and explicitly out of scope for the current phase:
 
 - Wiring public pages to `src/content/` (Sanity) instead of `src/data/`
 - Draft-mode preview, Visual Editing, and the Presentation tool
-- Stripe webhook route and signature verification (Phase 7C added
-  test-mode Checkout Session creation only — see
-  [Phase 7C: Stripe test Checkout](#phase-7c-stripe-test-checkout))
-- Customer download endpoint and presigned R2 download links reaching a
-  customer, and any live payment
+- Live payments of any kind (Phase 7D added test-mode webhook verification
+  and fulfillment only — see
+  [Phase 7D: Stripe webhook and secure digital-download fulfillment](#phase-7d-stripe-webhook-and-secure-digital-download-fulfillment))
+- Customer accounts, account-based purchase history, and a durable order
+  database — Phase 7D's entitlement model is the paid Stripe Session itself,
+  not a database row (see "V1 Session-based entitlement model" above)
+- Email delivery of any kind, including resend-download emails
+- Durable webhook event-id deduplication (requires a persistent store)
 - Contact-form email delivery or storage
-- Authentication, customer accounts, order database
+- Authentication
 - Analytics, newsletter signup
 
 ### Known limitations
@@ -787,6 +942,16 @@ Not implemented, and explicitly out of scope for the current phase:
   of role/name credit entries. The normalizer matches entries by role-name
   keyword, which is a reasonable default but not a guaranteed mapping for
   unusual role names.
+- **No durable order/entitlement record.** A paid test Checkout Session
+  authorizes a download for as long as that Session and its underlying
+  Sanity commerce configuration remain valid — there is no independent,
+  permanent "this customer bought this album" record anywhere. See "V1
+  Session-based entitlement model" above; this is an explicit, documented
+  scope boundary, not an oversight.
+- **No webhook event-id deduplication.** Safe by design (the webhook makes
+  no mutation), but not the same guarantee a persistent-store-backed
+  deduplication table would give a future phase with real fulfillment side
+  effects.
 
 ## Validation commands
 
@@ -799,9 +964,110 @@ pnpm sanity:schema:extract    # regenerate schema.json
 pnpm sanity:typegen           # regenerate sanity.types.ts
 pnpm sanity:seed              # dry run only by default — see Seed workflow
 pnpm commerce:diagnose        # digital-commerce configuration report — see Digital commerce architecture
+pnpm commerce:diagnose -- --connect  # adds read-only Stripe/R2 connectivity probes
 pnpm commerce:r2-download-test -- --album the-long-room --format digital  # R2 presigned-download proof
-pnpm test                     # focused Checkout/session-verification tests (vitest)
+pnpm test                     # focused Checkout/webhook/fulfillment tests (vitest)
 ```
+
+### Stripe CLI local setup (webhook testing)
+
+The webhook route (`POST /api/stripe/webhook`) needs a real signed event to
+test locally. The [Stripe CLI](https://stripe.com/docs/stripe-cli) forwards
+your account's test-mode events to your local server:
+
+```bash
+# 1. Install the Stripe CLI, then authenticate once per machine:
+stripe login
+
+# 2. In a separate terminal, forward events to your local dev server:
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+`stripe listen` prints a temporary signing secret, e.g.
+`whsec_1234...` — copy it into `STRIPE_WEBHOOK_SECRET` in `.env.local`, then
+restart `pnpm dev` so the new value is picked up. **This secret changes
+every time the listener is stopped and restarted** — re-copy it each time,
+and never commit it.
+
+If the Stripe CLI isn't available, the webhook route still exists and can
+be pointed at a real Stripe test-mode webhook endpoint configured from the
+Stripe Dashboard against a deployed preview URL later — that isn't required
+to complete this phase, since `authorizeDigitalDownload` re-verifies
+directly against Stripe on every download request regardless of whether the
+webhook fired.
+
+### Manual webhook and download test procedure
+
+Terminal 1:
+
+```bash
+pnpm dev
+```
+
+Terminal 2:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+Then:
+
+1. Copy the listener's `whsec_...` into `.env.local` as `STRIPE_WEBHOOK_SECRET`.
+2. Restart `pnpm dev`.
+3. Complete a Stripe test Checkout from `/albums/the-long-room` (Digital →
+   Buy Album → Stripe test card `4242 4242 4242 4242`).
+4. Confirm the Stripe CLI terminal reports `checkout.session.completed`
+   delivered successfully.
+5. Confirm the webhook endpoint returned a `2xx`.
+6. Confirm the `pnpm dev` terminal shows sanitized development log lines
+   (event type, masked event/session id, verification outcome) — never a
+   full Session, price ID, R2 key, or signed URL.
+7. Confirm `/purchase/success` shows the **Download Album** action.
+8. Click **Download Album**.
+9. Confirm the dummy ZIP downloads.
+10. Confirm the filename is `the-long-room.zip`.
+11. Confirm the ZIP opens (it's the Phase 7A dummy test object).
+12. Confirm the R2 bucket is still private (no public URL works).
+13. Wait past the link's expiration (~300 seconds) and confirm the old
+    signed URL no longer works.
+14. Click **Download Album** again and confirm a new short-lived link is
+    generated successfully.
+15. Replay the same webhook event from the Stripe CLI (`stripe events
+    resend <event id>` or re-trigger from the Dashboard) and confirm it
+    remains harmless — a `2xx` response, no error, no duplicate side effect
+    (there is none to duplicate).
+
+### Manual negative tests
+
+- **Cancelled Checkout produces no download**: start Checkout, cancel on
+  Stripe's page, confirm `/albums/the-long-room?checkout=cancelled` shows
+  no Download Album action anywhere.
+- **Unpaid Session produces no download**: not reachable through the normal
+  UI flow in test mode with a successful test card; conceptually, an open
+  or unpaid Session's success-page state never renders Download Album (see
+  `STATE_COPY` in `src/app/purchase/success/page.tsx`).
+- **Editing `session_id` in the URL produces no download**: change one
+  character of a real paid session's ID in the address bar and reload —
+  expect an invalid/mismatch state, no Download Album action.
+- **Removing `session_id` produces no download**: visit `/purchase/success`
+  with no query string — expect the invalid-session state.
+- **A random `cs_test_...` value produces no download**: fabricate a
+  syntactically valid but nonexistent Session ID — expect the
+  session-not-found state.
+- **Vinyl/CD still cannot create Checkout**: unchanged from Phase 7C —
+  confirm no `POST /api/checkout` fires for a physical format.
+- **Foreign-origin `POST /api/download` is rejected**: `curl -X POST
+  localhost:3000/api/download -H "Content-Type: application/json" -H
+  "Origin: https://evil.example.com" -d '{"sessionId":"cs_test_..."}'` —
+  expect `403`.
+- **Disabling "Download enabled" in Sanity prevents fulfillment**: toggle
+  it off for The Long Room's digital format in Studio, then attempt
+  Download Album against an existing paid Session — expect a sanitized
+  unavailable/denied state, not a download.
+- **Temporarily renaming the R2 object** (e.g. via the Cloudflare dashboard,
+  not application code) causes a safe "unavailable" message rather than a
+  broken download or an exposed error — do not do this against a real
+  music file, only the Phase 7A dummy test object.
 
 ## Known issues or warnings
 

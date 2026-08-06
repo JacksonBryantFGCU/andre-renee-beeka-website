@@ -148,3 +148,20 @@ export function maskObjectKey(key: string): string {
   if (segments.length <= 2) return key;
   return [segments[0], "…", segments[segments.length - 1]].join("/");
 }
+
+const STRIPE_WEBHOOK_SECRET_PATTERN = /^whsec_[A-Za-z0-9]+$/;
+
+/** Shape check for a Stripe webhook signing secret (`whsec_...`). Never logs the value. */
+export function isValidWebhookSecretShape(value: string | null | undefined): value is string {
+  return typeof value === "string" && STRIPE_WEBHOOK_SECRET_PATTERN.test(value);
+}
+
+/**
+ * Masks an opaque identifier (a Checkout Session ID, a Stripe event ID) for
+ * safe development logging — keeps enough of the prefix/suffix to correlate
+ * log lines with the Stripe Dashboard without printing the full value.
+ */
+export function maskIdentifier(value: string): string {
+  if (value.length <= 8) return "…";
+  return `${value.slice(0, 7)}…${value.slice(-4)}`;
+}

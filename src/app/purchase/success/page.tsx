@@ -5,6 +5,7 @@ import { Section } from "@/components/layout/Section";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
+import { DownloadAction } from "@/components/purchase/DownloadAction";
 import { getAlbumBySlug } from "@/content";
 import { verifyCheckoutSession, type SessionVerificationOutcome } from "@/commerce/session-verifier";
 
@@ -106,11 +107,17 @@ export default async function PurchaseSuccessPage({
             {album ? album.title : "Your album"} — {formatAmount(result.amountTotal, result.currency)}
           </Text>
           <Text className="mt-[14px] text-graphite" size="base">
-            Test payment confirmed. Secure download fulfillment will be connected in the next
-            phase.
+            Test payment confirmed. This is a Stripe test-mode transaction — no real charge was
+            made.
           </Text>
+
+          {/* `sessionId` is guaranteed defined here: this branch only renders
+              when `verifyCheckoutSession` returned `validPaid`, which requires
+              a non-empty, shape-valid session id. */}
+          <DownloadAction sessionId={sessionId as string} />
+
           {album ? (
-            <Button className="mt-[26px]" href={`/albums/${album.slug}`} size="lg">
+            <Button className="mt-[18px]" href={`/albums/${album.slug}`} size="lg" variant="outline">
               Back to album
             </Button>
           ) : null}

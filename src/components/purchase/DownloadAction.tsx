@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+
+type Status = "idle" | "pending" | "error";
+
+/**
+ * The download action for a `validPaid` `/purchase/success` state.
+ *
+ * Receives only the Checkout Session ID — already public in the page URL,
+ * nothing more sensitive is passed down. Every request to `/api/download`
+ * re-authorizes fresh server-side (see `src/commerce/download-authorization.ts`);
+ * this component never receives or renders an object key or presigned URL
+ * during server rendering, only after a successful fetch response.
+ */
+export function DownloadAction({ sessionId }: { sessionId: string }) {
+  const [status, setStatus] = useState<Status>("idle");
+  const [lastFilename, setLastFilename] = useState<string | null>(null);
+
+  async function handleDownload() {
+    if (status === "pending") return;
+    setStatus("pending");
+
+    try {
+      const response = await fetch("/api/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      const downloadUrl =
+        response.ok &&
+        data &&
+        typeof data === "object" &&
+        "downloadUrl" in data &&
+        typeof data.downloadUrl === "string"
+          ? data.downloadUrl
+          : null;
+      const filename =
+        data && typeof data === "object" && "filename" in data && typeof data.filename === "string"
+          ? data.filename
+          : null;
+
+      if (!downloadUrl) {
+        setStatus("error");
+        return;
+      }
+
+      setLastFilename(filename);
+      setStatus("idle");
+      window.location.assign(downloadUrl);
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  return (
+    <div className="mt-[26px]">
+      <Button
+        aria-busy={status === "pending"}
+        className="min-w-[220px]"
+        disabled={status === "pending"}
+        onClick={handleDownload}
+        size="lg"
+      >
+        {status === "pending" ? "Preparing download…" : "Download Album"}
+      </Button>
+
+      {lastFilename ? (
+        <p className="mt-[12px] text-[16px] text-graphite">
+          {lastFilename} — this link expires shortly. You can request a new one anytime while
+          this purchase remains valid.
+        </p>
+      ) : (
+        <p className="mt-[12px] text-[16px] text-graphite">
+          Your link is generated fresh each time you click and expires shortly after.
+        </p>
+      )}
+
+      {status === "error" ? (
+        <p aria-live="polite" className="mt-[10px] text-[16px] text-graphite" role="alert">
+          We couldn&apos;t prepare your download. Please try again.
+        </p>
+      ) : null}
+    </div>
+  );
+}
