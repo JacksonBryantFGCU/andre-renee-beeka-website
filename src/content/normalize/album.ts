@@ -10,6 +10,7 @@ import type {
   Track,
 } from "@/data/types";
 import type { ALBUM_BY_SLUG_QUERY_RESULT, ALBUMS_QUERY_RESULT } from "@/sanity/types";
+import { PREVIEW_ISSUE_MESSAGES, resolveFeaturedPreviewTrackId, resolvePreview } from "./preview";
 import { toMediaAsset, toVerifiable } from "./shared";
 
 type SanityAlbumDetail = NonNullable<ALBUM_BY_SLUG_QUERY_RESULT>;
@@ -47,19 +48,50 @@ function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
     }));
 }
 
+/**
+ * Maps Sanity tracks to the public `Track` contract.
+ *
+ * Preview resolution is delegated to `resolvePreview` so the site and the
+ * `pnpm audio:diagnose` script agree on exactly one definition of "playable":
+ * enabled AND carrying a source whose URL survives scheme validation. Authoring
+ * problems are logged in development only and never surface publicly.
+ */
 function normalizeTracks(sanity: SanityAlbumDetail["tracks"]): Track[] {
   return (sanity ?? [])
     .filter((t): t is NonNullable<typeof t> => Boolean(t))
     .sort((a, b) => (a.trackNumber ?? 0) - (b.trackNumber ?? 0))
-    .map((t) => ({
-      id: t.id || `t${t.trackNumber ?? 0}`,
-      number: String(t.trackNumber ?? 0).padStart(2, "0"),
-      title: t.title ?? "Untitled track",
-      duration: t.duration ?? "0:00",
-      hasPreview: Boolean(t.previewEnabled),
-      previewUrl: t.previewFileUrl || t.previewExternalUrl || null,
-    }));
+    .map((t) => {
+      const preview = resolvePreview({
+        previewEnabled: t.previewEnabled,
+        previewFileUrl: t.previewFileUrl,
+        previewExternalUrl: t.previewExternalUrl,
+        previewLabel: t.previewLabel,
+        previewApproxSeconds: t.previewApproxSeconds,
+        verificationStatus: t.verification?.status,
+      });
+
+      if (process.env.NODE_ENV !== "production" && preview.issues.length > 0) {
+        console.warn(
+          `[content/album] preview issues for track "${t.title ?? t.id}":`,
+          preview.issues.map((issue) => PREVIEW_ISSUE_MESSAGES[issue]),
+        );
+      }
+
+      return {
+        id: t.id || `t${t.trackNumber ?? 0}`,
+        number: String(t.trackNumber ?? 0).padStart(2, "0"),
+        title: t.title ?? "Untitled track",
+        duration: t.duration ?? "0:00",
+        hasPreview: preview.enabled,
+        previewUrl: preview.url,
+        previewSource: preview.sourceType,
+        previewLabel: preview.label,
+        previewApproxSeconds: preview.approxSeconds,
+        previewVerification: preview.verification,
+      };
+    });
 }
+
 
 const CREDIT_ROLE_PATTERNS: Record<keyof Omit<AlbumCredits, "verification" | "verificationNote">, RegExp> = {
   writtenBy: /writ/i,
@@ -180,6 +212,7 @@ export function normalizeAlbumSummary(sanity: SanityAlbumSummary): Album {
     linerNotes: [],
     recordingNotes: null,
     tracks: [],
+    featuredPreviewTrackId: null,
     credits: [],
     purchase: null,
     streamingLinks: null,
@@ -194,6 +227,7 @@ export function normalizeAlbumDetail(sanity: SanityAlbumDetail): Album {
     linerNotes: sanity.linerNotes,
     recordingNotes: sanity.recordingNotes,
     tracks: sanity.tracks,
+    featuredPreviewTrackId: sanity.featuredPreviewTrackId,
     credits: sanity.credits,
     purchase: sanity.purchase,
     streamingLinks: sanity.streamingLinks,
@@ -208,6 +242,7 @@ function normalizeAlbumCommon(
     linerNotes: SanityAlbumDetail["linerNotes"];
     recordingNotes: SanityAlbumDetail["recordingNotes"];
     tracks: SanityAlbumDetail["tracks"];
+    featuredPreviewTrackId: SanityAlbumDetail["featuredPreviewTrackId"];
     credits: SanityAlbumDetail["credits"];
     purchase: SanityAlbumDetail["purchase"];
     streamingLinks: SanityAlbumDetail["streamingLinks"];
@@ -219,6 +254,7 @@ function normalizeAlbumCommon(
   const year = sanity.releaseYear ?? (sanity.releaseDate ? new Date(sanity.releaseDate).getFullYear() : 0);
   const formats = normalizeFormats(sanity.formats);
   const donation = normalizeDonationCommitment(slug, title, extra.donationCommitment);
+  const tracks = normalizeTracks(extra.tracks);
 
   return {
     id: slug,
@@ -235,7 +271,8 @@ function normalizeAlbumCommon(
     availability: AVAILABILITY_MAP[sanity.availability ?? "available"] ?? "available",
     formats,
     formatSummary: formats.map((f) => f.label).join(" · ") || "Format TBA",
-    tracks: normalizeTracks(extra.tracks),
+    tracks,
+    featuredPreviewTrackId: resolveFeaturedPreviewTrackId(tracks, extra.featuredPreviewTrackId),
     credits: normalizeCredits(extra.credits),
     cover: toMediaAsset(sanity.coverImage, sanity.coverAlt, {
       treatment: "neutral",

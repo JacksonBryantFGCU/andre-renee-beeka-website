@@ -33,7 +33,13 @@ function readMode(): Mode | null {
   const index = process.argv.indexOf("--mode");
   const value = index === -1 ? undefined : process.argv[index + 1];
   if (value === "test" || value === "live") return value;
-  return null;
+
+  // The Sanity CLI in use rejects unknown flags (`--mode`) before the script
+  // ever runs, but forwards bare arguments, so `pnpm commerce:preflight -- test`
+  // is the form that actually works today. The flag form above is kept so
+  // nothing breaks if flag passthrough returns.
+  const positional = process.argv.slice(2).find((arg) => arg === "test" || arg === "live");
+  return positional === "test" || positional === "live" ? positional : null;
 }
 
 interface Report {
@@ -145,7 +151,7 @@ async function main() {
   console.log(`[commerce:preflight] runtimeEnvironment=${process.env.NODE_ENV ?? "unset"}`);
 
   if (!mode) {
-    console.log('[commerce:preflight] Usage: pnpm commerce:preflight -- --mode test|live');
+    console.log("[commerce:preflight] Usage: pnpm commerce:preflight -- test|live");
     process.exitCode = 1;
     return;
   }

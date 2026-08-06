@@ -96,6 +96,26 @@ export const album = defineType({
       of: [{ type: "track" }],
     }),
     defineField({
+      name: "featuredPreviewTrackId",
+      title: "Featured preview track ID",
+      type: "string",
+      description:
+        "Optional. The track ID (e.g. \"t01\") whose preview loads first in the album player on the home page. Leave empty to use the lowest-numbered track that has a playable preview.",
+      validation: (rule) =>
+        rule.custom((value, context) => {
+          if (!value) return true;
+
+          const tracks = (context.document?.tracks as Array<{ id?: string; previewEnabled?: boolean }> | undefined) ?? [];
+          const match = tracks.find((t) => t.id === value);
+
+          if (!match) return `No track on this album has the ID "${value}".`;
+          if (!match.previewEnabled) {
+            return `Track "${value}" does not have its preview enabled, so the player will fall back to another track.`;
+          }
+          return true;
+        }).warning(),
+    }),
+    defineField({
       name: "credits",
       title: "Credits",
       type: "array",

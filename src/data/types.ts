@@ -138,21 +138,43 @@ export interface AlbumFormat extends Verifiable {
   commerceReadiness: CommerceReadinessState;
 }
 
+/**
+ * Where a track's playable preview comes from. Kept in sync with
+ * `PreviewSourceType` in `src/content/normalize/preview.ts`.
+ */
+export type TrackPreviewSource = "sanityFile" | "external" | "none";
+
 export interface Track {
   id: string;
   number: string;
   title: string;
   /** Display duration of the full track, e.g. "4:12". */
   duration: string;
-  /** Whether this track is intended to carry a 90-second preview. */
+  /**
+   * Editorial intent: this track is meant to carry a short promotional
+   * preview. Intent alone is never playable — see `previewUrl`.
+   */
   hasPreview: boolean;
   /**
-   * Audio file for the preview, e.g. "/audio/previews/the-long-room.mp3".
+   * The public URL of the preview clip, normally a Sanity asset-CDN URL.
    *
-   * `null` means the preview is planned but the file has not been supplied yet.
-   * The player disables the track rather than pretending to play it.
+   * `null` means there is nothing to play: either no preview is planned, or one
+   * is planned but no usable source has been supplied. The player disables the
+   * control rather than pretending to play it. This is never a paid-download
+   * URL — the full album is delivered only through the private R2 flow.
    */
   previewUrl: string | null;
+  /** Which kind of source `previewUrl` came from. `"none"` when unplayable. */
+  previewSource?: TrackPreviewSource;
+  /** Optional editor note about the excerpt, e.g. "Opening verse". */
+  previewLabel?: string;
+  /**
+   * Editorial estimate of the clip length in seconds. Display copy only —
+   * seeking always uses the real duration the browser reports.
+   */
+  previewApproxSeconds?: number;
+  /** Whether the artists have confirmed the clip is cleared for publication. */
+  previewVerification?: VerificationStatus;
 }
 
 export interface AlbumCredits extends Verifiable {
@@ -176,6 +198,12 @@ export interface Album extends Verifiable {
   /** Summary formats line, e.g. "Vinyl · CD · Digital". */
   formatSummary: string;
   tracks: Track[];
+  /**
+   * Id of the track whose preview loads first in the album-level player.
+   * Resolved server-side from the album's editorial choice, falling back to the
+   * lowest-numbered playable track — never an arbitrary or unstable pick.
+   */
+  featuredPreviewTrackId?: string;
   credits: AlbumCredits;
   cover: MediaAsset;
   /** Id of a donation commitment attached to this release, if any. */

@@ -43,3 +43,8 @@ next-env.d.ts
 
 # local-only design source of truth; never part of the shipped app
 /design-reference/
+
+# generated / borrowed development audio (see README "Test-audio workflow").
+# Preview clips live in Sanity, never in this repository — and real music must
+# never be committed here.
+/test-audio/

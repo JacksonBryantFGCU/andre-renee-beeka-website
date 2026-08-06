@@ -1347,6 +1347,13 @@
         },
         "optional": true
       },
+      "featuredPreviewTrackId": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "string"
+        },
+        "optional": true
+      },
       "credits": {
         "type": "objectAttribute",
         "value": {
@@ -2225,6 +2232,20 @@
           "type": "objectAttribute",
           "value": {
             "type": "string"
+          },
+          "optional": true
+        },
+        "previewLabel": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "previewApproxSeconds": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "number"
           },
           "optional": true
         },

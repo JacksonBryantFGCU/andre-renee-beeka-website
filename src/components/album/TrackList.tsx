@@ -2,28 +2,31 @@
 
 import { cn } from "@/lib/cn";
 import { SeekSlider } from "@/components/media/SeekSlider";
-import { formatTime, useAudioPreview } from "@/components/media/useAudioPreview";
+import { formatTime, previewButtonLabel } from "@/components/media/preview-labels";
+import { useAudioPreview } from "@/components/media/useAudioPreview";
 import type { Track } from "@/data/types";
 
 /**
  * Album track listing on Amplifier Black.
  *
- * Uses the same `useAudioPreview` engine as the card player, so the whole album
+ * Uses the same `useAudioPreview` binding as the card player, so the whole site
  * shares one audio element and two previews can never overlap. Tracks with no
- * preview file keep their alignment, say so in words, and expose a disabled
- * control rather than a button that does nothing.
+ * usable preview source keep their alignment, say so in words, and render no
+ * play control at all rather than an inert button.
  *
  * The seek bar appears under the active row only while a preview is loaded —
  * the v3 album page has no transport of its own.
  */
 export function TrackList({
   tracks,
+  featuredTrackId,
   className,
 }: {
   tracks: Track[];
+  featuredTrackId?: string;
   className?: string;
 }) {
-  const player = useAudioPreview(tracks);
+  const player = useAudioPreview(tracks, { initialTrackId: featuredTrackId });
   const anyPlayable = tracks.some((track) => track.previewUrl);
 
   return (
@@ -47,9 +50,15 @@ export function TrackList({
 
                 {playable ? (
                   <button
-                    aria-label={`${rowPlaying ? "Pause" : "Play"} preview of ${track.title}`}
+                    aria-label={
+                      isCurrent && player.hasError
+                        ? `Retry preview of ${track.title}`
+                        : previewButtonLabel(track.title, { playable, playing: rowPlaying })
+                    }
                     className="flex h-[38px] w-[38px] flex-none cursor-pointer items-center justify-center border border-smoke bg-transparent text-[12px] text-cream transition-colors duration-200 hover:border-signal-teal hover:bg-signal-teal/16"
-                    onClick={() => player.selectTrack(track)}
+                    onClick={() =>
+                      isCurrent && player.hasError ? player.retry() : player.selectTrack(track)
+                    }
                     type="button"
                   >
                     <span aria-hidden="true">{rowPlaying ? "❚❚" : "▶"}</span>
@@ -88,8 +97,8 @@ export function TrackList({
                     className="flex-1"
                     currentTime={player.currentTime}
                     duration={player.duration}
-                    onClick={player.onSeekClick}
                     onKeyDown={player.onSeekKeyDown}
+                    onSeek={player.onSeekPointer}
                     progress={player.progress}
                   />
                   <span className="shrink-0 font-meta text-[17px] text-cream-dim">

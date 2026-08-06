@@ -6,6 +6,14 @@ import { Text } from "@/components/ui/Text";
 import { listenContent } from "@/data/home";
 import type { Album } from "@/data/types";
 
+/**
+ * Home-page album preview panel.
+ *
+ * Shows the tracks the artists intend to preview — including ones whose clip
+ * has not been supplied yet, which render as unavailable rather than being
+ * hidden. The player opens on the album's featured preview track when the
+ * editor has chosen one (see `featuredPreviewTrackId` on the album schema).
+ */
 export function AudioPreviews({ album }: { album: Album }) {
   const previewTracks = album.tracks.filter((track) => track.hasPreview);
 
@@ -22,7 +30,11 @@ export function AudioPreviews({ album }: { album: Album }) {
           </Text>
         </div>
 
-        <AudioPlayer albumTitle={album.title} tracks={previewTracks} />
+        <AudioPlayer
+          albumTitle={album.title}
+          featuredTrackId={album.featuredPreviewTrackId}
+          tracks={previewTracks}
+        />
       </div>
     </Section>
   );
