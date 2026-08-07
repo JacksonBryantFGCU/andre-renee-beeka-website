@@ -4,11 +4,13 @@ import { Heading } from "@/components/ui/Heading";
 import { TextLink } from "@/components/ui/TextLink";
 import { pressPreviewContent } from "@/data/home";
 import type { PressItem } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 
 export function PressPreview({ items }: { items: PressItem[] }) {
   return (
     <Section spacing="lg" tone="sleeve">
-      <div className="flex flex-wrap items-end justify-between gap-[20px] border-b-2 border-ink pb-[20px]">
+      <Reveal className="flex flex-wrap items-end justify-between gap-[20px] border-b-2 border-ink pb-[20px]">
         <Heading as="h2" size="sectionMd">
           {pressPreviewContent.title}
         </Heading>
@@ -18,13 +20,15 @@ export function PressPreview({ items }: { items: PressItem[] }) {
         >
           {pressPreviewContent.cta.label}
         </TextLink>
-      </div>
+      </Reveal>
 
-      <div className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[34px]">
+      <Stagger className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[34px]">
         {items.map((item) => (
-          <StoryCard item={item} key={item.id} />
+          <StaggerItem className="h-full" key={item.id}>
+            <StoryCard item={item} />
+          </StaggerItem>
         ))}
-      </div>
+      </Stagger>
     </Section>
   );
 }

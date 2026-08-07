@@ -21,6 +21,9 @@ import {
   getPartnershipBiography,
   getQuotes,
 } from "@/content";
+import { stagger } from "@/motion/config";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -54,21 +57,30 @@ export default async function AboutPage() {
         tone="blue"
       >
         <div>
-          <Eyebrow tone="dark">{aboutHero.eyebrow}</Eyebrow>
-          <Heading as="h1" className="mt-[16px] max-w-[15ch]" size="page">
-            {aboutHero.headline}
-          </Heading>
-          <Text className="mt-[24px] max-w-[52ch] text-cream-dim" size="intro">
-            {aboutHero.lede}
-          </Text>
+          {/* Transform-only, like the home hero: this H1 is an LCP candidate
+              and must paint at full opacity immediately. */}
+          <Reveal onMount variant="rise">
+            <Eyebrow tone="dark">{aboutHero.eyebrow}</Eyebrow>
+            <Heading as="h1" className="mt-[16px] max-w-[15ch]" size="page">
+              {aboutHero.headline}
+            </Heading>
+          </Reveal>
+          <Reveal delay={0.12} onMount>
+            <Text className="mt-[24px] max-w-[52ch] text-cream-dim" size="intro">
+              {aboutHero.lede}
+            </Text>
+          </Reveal>
         </div>
-        <figure className="m-0">
+        {/* Transform-only for the same reason as the headline: this portrait
+            carries `priority` and is the other LCP candidate on the page, so
+            it must never start below full opacity. */}
+        <Reveal as="figure" className="m-0" delay={0.06} onMount variant="rise">
           <PlaceholderMedia
             captionPlacement="scrim"
             media={aboutHero.media}
             priority
           />
-        </figure>
+        </Reveal>
       </Section>
 
       <Section
@@ -76,7 +88,9 @@ export default async function AboutPage() {
         spacing="lg"
         tone="sleeve"
       >
-        <div>
+        {/* The biography reveals as one block. Animating it paragraph by
+            paragraph would make a long read arrive in instalments. */}
+        <Reveal>
           <h2 className="sr-only">{aboutBiographyHeading}</h2>
           {partnershipBiography.map((paragraph) => (
             <Text
@@ -90,13 +104,13 @@ export default async function AboutPage() {
           <Meta className="mt-[24px] block text-graphite" size="sm">
             {aboutBiographyNote}
           </Meta>
-        </div>
+        </Reveal>
 
         {/* Paired 4:5 portraits. The second frame is offset from 1000px up,
             matching the export; the offset is dropped when they stack. */}
-        <div className="grid grid-cols-1 gap-[20px] md:grid-cols-2">
+        <Stagger className="grid grid-cols-1 gap-[20px] md:grid-cols-2" step={stagger.loose}>
           {artists.map((artist, index) => (
-            <figure className="m-0" key={artist.id}>
+            <StaggerItem as="figure" className="m-0" key={artist.id} variant="scaleIn">
               <PlaceholderMedia
                 captionPlacement="solid"
                 className={index === 1 ? "lg:mt-[34px]" : undefined}
@@ -112,21 +126,23 @@ export default async function AboutPage() {
                   Role and credit to be confirmed
                 </Meta>
               ) : null}
-            </figure>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Section>
 
       <Section spacing="md" tone="teal" width="quote">
-        <PullQuote
-          attribution={featureQuote.attribution}
-          quote={featureQuote.text}
-          variant="feature"
-        />
+        <Reveal>
+          <PullQuote
+            attribution={featureQuote.attribution}
+            quote={featureQuote.text}
+            variant="feature"
+          />
+        </Reveal>
       </Section>
 
       <Section spacing="lg" tone="sleeve">
-        <div className="flex flex-wrap items-end justify-between gap-[20px] border-b-2 border-ink pb-[20px]">
+        <Reveal className="flex flex-wrap items-end justify-between gap-[20px] border-b-2 border-ink pb-[20px]">
           <Heading as="h2" size="sectionMd">
             {aboutPressSection.title}
           </Heading>
@@ -136,16 +152,18 @@ export default async function AboutPage() {
           >
             {aboutPressSection.cta.label}
           </TextLink>
-        </div>
+        </Reveal>
         <Meta className="mt-[14px] block text-graphite" size="sm">
           {aboutPressSection.note}
         </Meta>
 
-        <div className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[34px]">
+        <Stagger className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-[34px]">
           {pressItems.map((item) => (
-            <StoryCard item={item} key={item.id} />
+            <StaggerItem className="h-full" key={item.id}>
+              <StoryCard item={item} />
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Section>
     </>
   );

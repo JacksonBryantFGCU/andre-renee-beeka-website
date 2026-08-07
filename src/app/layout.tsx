@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
 import { getSiteSettings } from "@/content";
+import { MotionProvider } from "@/motion/MotionProvider";
 import { JsonLdScript } from "@/seo/JsonLdScript";
 import { createSeoContext } from "@/seo/metadata";
 import { getMetadataOrigin } from "@/seo/site-url";
@@ -73,15 +74,27 @@ export default async function RootLayout({
       lang="en"
     >
       <body className="flex min-h-full flex-col">
+        {/* Reveal wrappers start their content at opacity 0 and animate it in.
+            With scripting off that animation never runs, so this forces every
+            one of them to its final state. Content is never hidden behind an
+            animation that cannot happen. */}
+        <noscript>
+          <style>{`[data-reveal]{opacity:1!important;transform:none!important}`}</style>
+        </noscript>
         <SkipLink />
-        <SiteHeader settings={site.settings} />
-        <main className="flex-1" id="main-content">
-          {children}
-        </main>
-        <SiteFooter
-          settings={site.settings}
-          socialLinks={site.socialLinks}
-        />
+        {/* One Motion boundary for the whole site. `children` is already
+            rendered by Server Components before it reaches this provider, so
+            nothing below is converted to a Client Component by being here. */}
+        <MotionProvider>
+          <SiteHeader settings={site.settings} />
+          <main className="flex-1" id="main-content">
+            {children}
+          </main>
+          <SiteFooter
+            settings={site.settings}
+            socialLinks={site.socialLinks}
+          />
+        </MotionProvider>
         {/* Site-level structured data. Both builders return `null` when there
             is no publishable canonical origin, and `JsonLdScript` then renders
             nothing — see src/seo/structured-data.ts for what is deliberately

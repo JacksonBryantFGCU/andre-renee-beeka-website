@@ -8,6 +8,7 @@ import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { featuredContent } from "@/data/home";
 import type { Album } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
 
 /**
  * Metadata line and description default to the placeholder editorial copy
@@ -23,13 +24,15 @@ export function FeaturedRelease({ album }: { album: Album }) {
   return (
     <Section spacing="xl" tone="sleeve">
       <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-[430px_1fr] lg:gap-[64px]">
-        <AlbumArt
-          caption={featuredContent.artworkCaption}
-          cover={album.cover}
-          sizes="(max-width: 1000px) 100vw, 430px"
-        />
+        <Reveal variant="scaleIn">
+          <AlbumArt
+            caption={featuredContent.artworkCaption}
+            cover={album.cover}
+            sizes="(max-width: 1000px) 100vw, 430px"
+          />
+        </Reveal>
 
-        <div>
+        <Reveal delay={0.08}>
           <Eyebrow tone="light">{featuredContent.eyebrow}</Eyebrow>
 
           <Heading as="h2" className="mt-[14px]" size="sectionLg">
@@ -69,7 +72,7 @@ export function FeaturedRelease({ album }: { album: Album }) {
           {commitment ? (
             <DonationDisclosure className="mt-[32px]" commitment={commitment} />
           ) : null}
-        </div>
+        </Reveal>
       </div>
     </Section>
   );

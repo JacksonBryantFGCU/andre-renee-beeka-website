@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Meta } from "@/components/ui/Meta";
 import { isPhysicalFormat } from "@/data/albums";
 import type { Album, AlbumFormat } from "@/data/types";
+import { FadeIn } from "@/motion/FadeIn";
 import { FormatSelector } from "./FormatSelector";
 import { QuantityStepper } from "./QuantityStepper";
 import { TrackSelector } from "./TrackSelector";
@@ -157,7 +158,8 @@ export function PurchasePanel({
             <button
               aria-pressed={mode === value}
               className={cn(
-                "cursor-pointer border px-[20px] py-[13px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap uppercase transition-colors duration-200",
+                "cursor-pointer border px-[20px] py-[13px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap uppercase duration-200",
+                "transition-[background-color,border-color,color,transform] active:translate-y-px motion-reduce:transform-none",
                 mode === value
                   ? "border-stage-blue bg-stage-blue text-cream"
                   : "border-sand bg-transparent text-ink hover:border-ink",
@@ -172,8 +174,12 @@ export function PurchasePanel({
         </div>
       ) : null}
 
+      {/* Each mode fades in when it is switched to. The switch itself is
+          instantaneous — both branches are ordinary conditional renders, and
+          the animation is presentation on top of markup that is already
+          correct. Nothing here defers a Checkout request. */}
       {trackMode ? (
-        <>
+        <FadeIn>
           {tracksCancelled ? (
             <p aria-live="polite" className="mt-[16px] text-[16px] text-graphite" role="status">
               Track checkout was cancelled — no payment was completed. Select the tracks you want
@@ -186,9 +192,9 @@ export function PurchasePanel({
             selection={trackSelection}
             tracks={album.tracks}
           />
-        </>
+        </FadeIn>
       ) : (
-        <>
+        <FadeIn>
           {purchasable && album.formats.length > 0 ? (
             <div className="mt-[20px]">
               <FormatSelector
@@ -239,15 +245,19 @@ export function PurchasePanel({
           </div>
 
           {isDigitalSelected && cancelled ? (
-            <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="status">
-              Checkout was cancelled — no payment was completed. You can try again anytime.
-            </p>
+            <FadeIn>
+              <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="status">
+                Checkout was cancelled — no payment was completed. You can try again anytime.
+              </p>
+            </FadeIn>
           ) : null}
 
           {isDigitalSelected && checkoutStatus === "error" ? (
-            <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
-              {CHECKOUT_ERROR_MESSAGE}
-            </p>
+            <FadeIn>
+              <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
+                {CHECKOUT_ERROR_MESSAGE}
+              </p>
+            </FadeIn>
           ) : null}
 
           <Meta className="mt-[16px] block text-graphite" size="base" tracking="tight">
@@ -263,7 +273,7 @@ export function PurchasePanel({
                     ? "Purchases are completed on the artists' storefront."
                     : "Online purchasing will be available at launch."}
           </Meta>
-        </>
+        </FadeIn>
       )}
     </div>
   );

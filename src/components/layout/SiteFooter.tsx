@@ -7,6 +7,7 @@ import {
   socialLinks as placeholderSocialLinks,
 } from "@/data/site";
 import type { SiteSettings, SocialLink } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
 import { Container } from "./Container";
 
 const columnHeading =
@@ -32,69 +33,77 @@ export function SiteFooter({
 
   return (
     <Tag className={cn("bg-amp-black text-cream", preview && "border border-hairline")}>
-      <Container className="grid grid-cols-1 gap-[44px] pt-[64px] pb-[36px] md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
-        <div>
-          <p className="m-0 font-display text-[30px]">{settings.name}</p>
-          <p className="mt-[12px] max-w-[38ch] text-[17px] leading-[1.7] text-smoke">
-            {settings.description}
-          </p>
-          <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
-            {socialLinks.map((link) => (
-              <li key={link.label}>
-                {link.href ? (
-                  <a
-                    className={cn(chip, "text-cream hover:border-signal-teal")}
-                    href={link.href}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    {link.label}
-                    <span aria-hidden="true"> ↗</span>
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                ) : (
-                  <span className={cn(chip, "text-smoke")}>
-                    {link.label}
-                    <span className="sr-only"> — link not yet available</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {/* One reveal for the whole footer, and nothing continuous: a footer
+          that animates on every visit to the bottom of a page becomes noise.
+          The legal line below is deliberately left out of it. */}
+      <Container className="pt-[64px] pb-[36px]">
+        <Reveal
+          className="grid grid-cols-1 gap-[44px] md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]"
+          variant="fadeUpSm"
+        >
+          <div>
+            <p className="m-0 font-display text-[30px]">{settings.name}</p>
+            <p className="mt-[12px] max-w-[38ch] text-[17px] leading-[1.7] text-smoke">
+              {settings.description}
+            </p>
+            <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
+              {socialLinks.map((link) => (
+                <li key={link.label}>
+                  {link.href ? (
+                    <a
+                      className={cn(chip, "text-cream hover:border-signal-teal")}
+                      href={link.href}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {link.label}
+                      <span aria-hidden="true"> ↗</span>
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : (
+                    <span className={cn(chip, "text-smoke")}>
+                      {link.label}
+                      <span className="sr-only"> — link not yet available</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
 
-        <nav aria-label={preview ? "Footer navigation example" : "Footer"}>
-          <h2 className={columnHeading}>Explore</h2>
-          <ul className="flex list-none flex-col gap-[11px] p-0">
-            {footerNav.map((item) => (
-              <li key={item.href}>
-                <Link className={listLink} href={item.href}>
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div>
-          <h2 className={columnHeading}>Details</h2>
-          <ul className="flex list-none flex-col gap-[11px] p-0">
-            {footerDetailNav.map((item) => (
-              <li key={item.label}>
-                {item.href ? (
+          <nav aria-label={preview ? "Footer navigation example" : "Footer"}>
+            <h2 className={columnHeading}>Explore</h2>
+            <ul className="flex list-none flex-col gap-[11px] p-0">
+              {footerNav.map((item) => (
+                <li key={item.href}>
                   <Link className={listLink} href={item.href}>
                     {item.label}
                   </Link>
-                ) : (
-                  <span className="text-[17px] text-smoke">
-                    {item.label}
-                    <span className="sr-only"> — page not yet published</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div>
+            <h2 className={columnHeading}>Details</h2>
+            <ul className="flex list-none flex-col gap-[11px] p-0">
+              {footerDetailNav.map((item) => (
+                <li key={item.label}>
+                  {item.href ? (
+                    <Link className={listLink} href={item.href}>
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span className="text-[17px] text-smoke">
+                      {item.label}
+                      <span className="sr-only"> — page not yet published</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Reveal>
       </Container>
 
       <Container className="pb-[40px]">

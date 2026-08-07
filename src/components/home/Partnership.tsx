@@ -8,6 +8,9 @@ import { Text } from "@/components/ui/Text";
 import { quotes as placeholderQuotes } from "@/data/artists";
 import { partnershipContent } from "@/data/home";
 import type { Quote } from "@/data/types";
+import { stagger } from "@/motion/config";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 
 /**
  * The two media frames and the marketing blurb (`partnershipContent`) have no
@@ -21,14 +24,18 @@ export function Partnership({ quote = placeholderQuotes[0] }: { quote?: Quote })
   return (
     <Section spacing="xl" tone="sleeve">
       <div className="grid grid-cols-1 items-center gap-[32px] lg:grid-cols-2 lg:gap-[64px]">
-        <div className="grid grid-cols-2 gap-[18px]">
-          <PlaceholderMedia media={first} />
+        <Stagger className="grid grid-cols-2 gap-[18px]" step={stagger.loose}>
+          <StaggerItem variant="scaleIn">
+            <PlaceholderMedia media={first} />
+          </StaggerItem>
           {/* The offset on the second frame is the design's; it collapses with
               the columns only if the pair ever stacks. */}
-          <PlaceholderMedia className="mt-[36px]" media={second} />
-        </div>
+          <StaggerItem className="mt-[36px]" variant="scaleIn">
+            <PlaceholderMedia media={second} />
+          </StaggerItem>
+        </Stagger>
 
-        <div>
+        <Reveal delay={0.08}>
           <Eyebrow tone="light">{partnershipContent.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[14px]" size="section">
             {partnershipContent.title}
@@ -46,7 +53,7 @@ export function Partnership({ quote = placeholderQuotes[0] }: { quote?: Quote })
               {partnershipContent.cta.label}
             </Button>
           </div>
-        </div>
+        </Reveal>
       </div>
     </Section>
   );

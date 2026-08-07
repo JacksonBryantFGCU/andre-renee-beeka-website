@@ -1,11 +1,13 @@
 "use client";
 
+import { m, useIsPresent, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { GalleryImage, MediaRatio } from "@/data/types";
 import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { Meta } from "@/components/ui/Meta";
 import { galleryIntro } from "@/data/gallery";
+import { duration, ease } from "@/motion/config";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -43,10 +45,20 @@ function describe(image: GalleryImage) {
 /**
  * Minimal photograph viewer, present because the approved design includes one.
  *
- * No dependency: focus is moved in and trapped, Escape closes, the arrow keys
- * move between photographs and wrap at both ends, and focus returns to the
- * gallery item that opened the viewer. The design has no entrance animation, so
- * there is nothing here for reduced-motion users to opt out of.
+ * Focus is moved in and trapped, Escape closes, the arrow keys move between
+ * photographs and wrap at both ends, and focus returns to the gallery item
+ * that opened the viewer. None of that depends on the animation: every one of
+ * those behaviours is driven by mount and by props, not by an animation
+ * callback, and adding motion changed none of them.
+ *
+ * `useIsPresent` covers the one window motion does introduce. While the viewer
+ * animates out it is still in the DOM, but focus has already gone back to the
+ * gallery — so for ~180ms it would be an un-trapped dialog that still answers
+ * the arrow keys. During that window it is `inert`, drops `aria-modal`, and
+ * detaches its key handler.
+ *
+ * Under `prefers-reduced-motion` the viewer opens and closes with a plain
+ * opacity change and the photographs do not slide between one another.
  */
 export function GalleryLightbox({
   images,
@@ -62,6 +74,8 @@ export function GalleryLightbox({
   onNext: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const isPresent = useIsPresent();
+  const reduced = useReducedMotion();
   const image = images[index];
 
   useEffect(() => {
@@ -78,6 +92,10 @@ export function GalleryLightbox({
   }, []);
 
   useEffect(() => {
+    // Detached the moment the viewer starts closing, so a stray arrow key
+    // during the exit cannot reach a dialog that is already on its way out.
+    if (!isPresent) return;
+
     function onKeyDown(event: KeyboardEvent) {
       const panel = panelRef.current;
 
@@ -121,7 +139,7 @@ export function GalleryLightbox({
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose, onNext, onPrevious]);
+  }, [isPresent, onClose, onNext, onPrevious]);
 
   if (!image) return null;
 
@@ -129,12 +147,20 @@ export function GalleryLightbox({
   const caption = image.media.caption ?? describe(image);
 
   return (
-    <div
+    <m.div
+      animate={{ opacity: 1 }}
       aria-label="Photograph viewer"
-      aria-modal="true"
+      aria-modal={isPresent ? "true" : undefined}
       className="fixed inset-0 z-[100] flex flex-col bg-[rgba(10,10,10,0.97)] p-[22px] text-cream"
+      exit={{ opacity: 0 }}
+      initial={{ opacity: 0 }}
+      inert={!isPresent}
       ref={panelRef}
       role="dialog"
+      transition={{
+        duration: isPresent ? duration.ui : duration.micro,
+        ease: isPresent ? ease.standard : ease.exit,
+      }}
     >
       <div className="flex items-center justify-between gap-[16px]">
         {/* The counter is the viewer's only position cue, so it is announced
@@ -164,7 +190,18 @@ export function GalleryLightbox({
           <span className="sr-only">Previous photograph</span>
         </button>
 
-        <figure className="m-0 flex h-full min-h-0 min-w-0 flex-1 flex-col items-center">
+        {/* Keyed by index, so moving to the next photograph remounts this and
+            the new frame and its caption fade in together. There is no exit
+            animation between photographs on purpose — waiting for the old one
+            to leave before showing the new one would make the arrows feel
+            slow. */}
+        <m.figure
+          animate={{ opacity: 1, scale: 1 }}
+          className="m-0 flex h-full min-h-0 min-w-0 flex-1 flex-col items-center"
+          initial={{ opacity: 0, scale: reduced ? 1 : 0.99 }}
+          key={index}
+          transition={{ duration: duration.ui, ease: ease.standard }}
+        >
           <div className="flex w-full min-h-0 flex-1 items-center justify-center [container-type:size]">
             {/* The viewed frame fills the viewport, so it must not inherit
                 PlaceholderMedia's grid-tile default of 33vw — that would
@@ -179,7 +216,7 @@ export function GalleryLightbox({
             {caption}
             {image.media.credit ? ` · ${image.media.credit}` : null}
           </figcaption>
-        </figure>
+        </m.figure>
 
         <button
           className={cn(arrowControl, "hidden md:flex")}
@@ -213,6 +250,6 @@ export function GalleryLightbox({
       <p className="m-0 text-center font-meta text-[17px] tracking-[0.08em] text-smoke uppercase">
         {galleryIntro.lightboxHint}
       </p>
-    </div>
+    </m.div>
   );
 }

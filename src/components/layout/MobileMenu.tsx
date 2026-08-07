@@ -1,12 +1,113 @@
 "use client";
 
+import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { NavItem } from "@/data/types";
+import { duration, ease, stagger } from "@/motion/config";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The panel, split out from `MobileMenu` so it can call `useIsPresent`.
+ *
+ * That hook is what keeps the exit animation honest. While the panel is
+ * animating out it is still in the DOM, but focus has already returned to the
+ * trigger and the key handler has been torn down — so for those ~180ms it
+ * would be an un-trapped, still-tabbable dialog. `inert` removes it from the
+ * focus order and the accessibility tree for exactly that window, and the
+ * panel drops `aria-modal` at the same time so no screen reader is told a
+ * modal is open while it is disappearing.
+ */
+function MenuPanel({
+  items,
+  siteName,
+  shopHref,
+  onClose,
+  panelRef,
+}: {
+  items: NavItem[];
+  siteName: string;
+  shopHref: string;
+  onClose: () => void;
+  panelRef: RefObject<HTMLDivElement | null>;
+}) {
+  const isPresent = useIsPresent();
+  const reduced = useReducedMotion();
+
+  return (
+    <m.div
+      animate={{ opacity: 1, y: 0 }}
+      aria-label="Site menu"
+      aria-modal={isPresent ? "true" : undefined}
+      className="fixed inset-0 z-[90] flex flex-col bg-amp-black px-[24px] pt-[22px] pb-[36px] text-cream"
+      exit={{ opacity: 0, y: reduced ? 0 : -8 }}
+      id="mobile-menu"
+      inert={!isPresent}
+      initial={{ opacity: 0, y: reduced ? 0 : -8 }}
+      ref={panelRef}
+      role="dialog"
+      transition={{
+        duration: isPresent ? duration.ui : duration.micro,
+        ease: isPresent ? ease.standard : ease.exit,
+      }}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <span className="font-display text-[24px]">{siteName}</span>
+        <button
+          className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center border border-outline-dark bg-transparent text-cream transition-colors duration-200 hover:border-signal-teal"
+          onClick={onClose}
+          type="button"
+        >
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            ✕
+          </span>
+          <span className="sr-only">Close menu</span>
+        </button>
+      </div>
+
+      <Stagger
+        aria-label="Mobile"
+        as="nav"
+        className="mt-[26px] flex flex-col"
+        delayChildren={0.04}
+        onMount
+        step={stagger.tight}
+      >
+        {items.map((item) => (
+          <StaggerItem key={item.href}>
+            <Link
+              className="block border-b border-hairline py-[18px] font-display text-[36px] text-cream transition-colors duration-200 hover:text-signal-teal"
+              href={item.href}
+              onClick={onClose}
+            >
+              {item.label}
+            </Link>
+          </StaggerItem>
+        ))}
+      </Stagger>
+
+      <Stagger
+        className="mt-[28px]"
+        delayChildren={0.04 + items.length * stagger.tight}
+        onMount
+      >
+        <StaggerItem>
+          <Link
+            className="flex items-center justify-center border border-cream bg-cream p-[18px] text-[16px] font-semibold text-amp-black transition-[background-color,transform] duration-200 hover:bg-sleeve active:translate-y-px"
+            href={shopHref}
+            onClick={onClose}
+          >
+            Shop Albums
+          </Link>
+        </StaggerItem>
+      </Stagger>
+    </m.div>
+  );
+}
 
 /**
  * Full-screen navigation for viewports below 1000px.
@@ -14,6 +115,11 @@ const FOCUSABLE =
  * Owns its trigger so the button and the panel stay in sync. Focus moves into
  * the panel on open, is trapped while it is open, and returns to the trigger on
  * close. Escape closes it, as does navigating to another route.
+ *
+ * Adding motion changed none of that. Every accessibility behaviour below is
+ * still driven by `open` and runs the instant it flips, independently of how
+ * long the panel takes to animate — see `MenuPanel` for how the exit window is
+ * kept safe.
  */
 export function MobileMenu({
   items,
@@ -105,51 +211,17 @@ export function MobileMenu({
         <span className="sr-only">Open menu</span>
       </button>
 
-      {open ? (
-        <div
-          aria-label="Site menu"
-          aria-modal="true"
-          className="fixed inset-0 z-[90] flex flex-col bg-amp-black px-[24px] pt-[22px] pb-[36px] text-cream"
-          id="mobile-menu"
-          ref={panelRef}
-          role="dialog"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <span className="font-display text-[24px]">{siteName}</span>
-            <button
-              className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center border border-outline-dark bg-transparent text-cream transition-colors duration-200 hover:border-signal-teal"
-              onClick={close}
-              type="button"
-            >
-              <span aria-hidden="true" className="text-[18px] leading-none">
-                ✕
-              </span>
-              <span className="sr-only">Close menu</span>
-            </button>
-          </div>
-
-          <nav aria-label="Mobile" className="mt-[26px] flex flex-col">
-            {items.map((item) => (
-              <Link
-                className="border-b border-hairline py-[18px] font-display text-[36px] text-cream transition-colors duration-200 hover:text-signal-teal"
-                href={item.href}
-                key={item.href}
-                onClick={close}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <Link
-            className="mt-[28px] flex items-center justify-center border border-cream bg-cream p-[18px] text-[16px] font-semibold text-amp-black transition-colors duration-200 hover:bg-sleeve"
-            href={shopHref}
-            onClick={close}
-          >
-            Shop Albums
-          </Link>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {open ? (
+          <MenuPanel
+            items={items}
+            onClose={close}
+            panelRef={panelRef}
+            shopHref={shopHref}
+            siteName={siteName}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
