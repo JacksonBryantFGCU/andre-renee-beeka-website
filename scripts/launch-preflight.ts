@@ -58,6 +58,7 @@ const MANUAL_GATES = [
   "pnpm test                 (Vitest)",
   "pnpm build                (production build)",
   "pnpm commerce:preflight -- test|live",
+  "pnpm commerce:diagnose-tracks",
   "pnpm contact:diagnose",
   "pnpm audio:diagnose",
 ];
@@ -113,6 +114,11 @@ async function main() {
   printGroup(`blocking (${summary.blocking.length})`, summary.blocking);
   printGroup(`warnings (${summary.warnings.length})`, summary.warnings);
   printGroup(`status (${summary.info.length})`, summary.info);
+
+  console.log("");
+  console.log(
+    `${TAG} tracksOfferedIndividually=${content.tracksOfferedIndividually} (test-mode track Checkout and per-track download fulfillment are both connected; entitlement is the paid Stripe Session — no order database)`,
+  );
 
   console.log("");
   console.log(`${TAG} run these separately — they are not executed from here:`);

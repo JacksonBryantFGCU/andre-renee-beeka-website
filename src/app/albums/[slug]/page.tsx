@@ -174,6 +174,7 @@ export default async function AlbumPage({
               album={album}
               cancelled={checkout === "cancelled"}
               className="mt-[30px]"
+              tracksCancelled={checkout === "tracks-cancelled"}
             />
 
             {commitment ? (

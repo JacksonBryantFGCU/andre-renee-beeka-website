@@ -70,6 +70,7 @@ async function main() {
     `${TAG} evaluating albums=${counts.albums} artists=${counts.artists} collaborations=${counts.collaborations} galleryCollections=${counts.galleryCollections} pressEntries=${counts.pressEntries}`,
   );
   console.log(`${TAG} playablePublicPreview=${collected.hasPlayablePreview}`);
+  console.log(`${TAG} tracksOfferedIndividually=${collected.tracksOfferedIndividually}`);
 
   const summary = summarize(collected.findings);
 

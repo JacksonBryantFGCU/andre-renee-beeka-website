@@ -1,5 +1,11 @@
+import { getCommerceConfigStatus } from "@/commerce/env";
 import { resolveCommerceReadiness } from "@/commerce/readiness";
 import { mapSanityFormatToTrustedCommerceFormat } from "@/commerce/sanity-mapping";
+import { findDuplicateTrackIds, resolveTrackCommerceReadiness } from "@/commerce/track-readiness";
+import {
+  mapSanityTrackToTrustedCommerce,
+  toPublicTrackCommerce,
+} from "@/commerce/track-sanity-mapping";
 import type {
   Album,
   AlbumAvailability,
@@ -57,8 +63,15 @@ function normalizeFormats(sanity: SanityAlbum["formats"]): AlbumFormat[] {
  * problems are logged in development only and never surface publicly.
  */
 function normalizeTracks(sanity: SanityAlbumDetail["tracks"]): Track[] {
-  return (sanity ?? [])
-    .filter((t): t is NonNullable<typeof t> => Boolean(t))
+  const raw = (sanity ?? []).filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  // Duplicate IDs are resolved across the whole album before any single
+  // track is mapped, so an ambiguous ID blocks every copy of itself rather
+  // than resolving to whichever one sorted first.
+  const duplicateTrackIds = findDuplicateTrackIds(raw.map((t) => t.id ?? ""));
+  const commerceEnvConfigured = getCommerceConfigStatus() === "foundationConfigured";
+
+  return raw
     .sort((a, b) => (a.trackNumber ?? 0) - (b.trackNumber ?? 0))
     .map((t) => {
       const preview = resolvePreview({
@@ -77,6 +90,19 @@ function normalizeTracks(sanity: SanityAlbumDetail["tracks"]): Track[] {
         );
       }
 
+      // Individual-track commerce: the raw Stripe/R2 values are read here,
+      // consumed by the readiness resolver, and dropped — only the public
+      // display summary survives into the returned `Track`, exactly as
+      // `normalizeFormats` does for the full album.
+      const trustedCommerce = mapSanityTrackToTrustedCommerce(t);
+      const commerce = toPublicTrackCommerce(
+        trustedCommerce,
+        resolveTrackCommerceReadiness(trustedCommerce, {
+          duplicateTrackId: Boolean(t.id) && duplicateTrackIds.has(t.id!),
+          commerceEnvConfigured,
+        }),
+      );
+
       return {
         id: t.id || `t${t.trackNumber ?? 0}`,
         number: String(t.trackNumber ?? 0).padStart(2, "0"),
@@ -88,6 +114,7 @@ function normalizeTracks(sanity: SanityAlbumDetail["tracks"]): Track[] {
         previewLabel: preview.label,
         previewApproxSeconds: preview.approxSeconds,
         previewVerification: preview.verification,
+        commerce,
       };
     });
 }

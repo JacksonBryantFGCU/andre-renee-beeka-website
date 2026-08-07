@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { generateRequestId, logCommerceEvent } from "@/commerce/log";
 import { MAX_WEBHOOK_BODY_BYTES, isContentLengthTooLarge } from "@/commerce/request-limits";
 import { verifyCheckoutSession } from "@/commerce/session-verifier";
+import { verifyTrackCheckoutSession } from "@/commerce/track-session-verifier";
 import { verifyWebhookSignature } from "@/commerce/webhook-verify";
 
 /**
@@ -97,7 +98,20 @@ export async function POST(request: NextRequest) {
   // event payload. This is the same safe, idempotent check
   // `authorizeDigitalDownload` and the success page perform — running it
   // again here has no side effect, and generates no presigned URL.
-  const result = await verifyCheckoutSession(sessionId);
+  //
+  // The event's own metadata selects WHICH verifier runs, and nothing more.
+  // That is safe because each verifier independently re-reads the purchase
+  // kind from the Session it retrieves from Stripe with our secret key: a
+  // forged or stale `purchaseKind` can only cause the wrong verifier to be
+  // tried, which returns a safe permanent mismatch rather than authorizing
+  // anything. Signature verification above is unchanged and still gates
+  // everything here.
+  const eventMetadata = (event.data.object as { metadata?: Record<string, unknown> }).metadata;
+  const isTrackPurchase = eventMetadata?.purchaseKind === "tracks";
+
+  const result = isTrackPurchase
+    ? await verifyTrackCheckoutSession(sessionId)
+    : await verifyCheckoutSession(sessionId);
 
   if (result.outcome === "stripeUnavailable") {
     // Our own re-verification call failed for a transient reason — ask
@@ -114,6 +128,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
   }
 
+  // Both purchase kinds have exactly one "paid and verified" outcome; every
+  // other outcome is a permanent business-state mismatch that retrying would
+  // not change, so it is logged and acknowledged rather than retried.
+  const verified = result.outcome === "validPaid" || result.outcome === "validPaidTracks";
+
   logCommerceEvent({
     requestId,
     op,
@@ -121,7 +140,7 @@ export async function POST(request: NextRequest) {
     eventId: event.id,
     sessionId,
     status: 200,
-    failureCategory: result.outcome === "validPaid" ? undefined : result.outcome,
+    failureCategory: verified ? undefined : result.outcome,
   });
 
   return NextResponse.json({ received: true }, { status: 200, headers: NO_STORE_HEADERS });

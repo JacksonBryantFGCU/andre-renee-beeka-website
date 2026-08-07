@@ -1,13 +1,18 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { verifyWebhookSignatureMock, verifyCheckoutSessionMock } = vi.hoisted(() => ({
-  verifyWebhookSignatureMock: vi.fn(),
-  verifyCheckoutSessionMock: vi.fn(),
-}));
+const { verifyWebhookSignatureMock, verifyCheckoutSessionMock, verifyTrackCheckoutSessionMock } =
+  vi.hoisted(() => ({
+    verifyWebhookSignatureMock: vi.fn(),
+    verifyCheckoutSessionMock: vi.fn(),
+    verifyTrackCheckoutSessionMock: vi.fn(),
+  }));
 
 vi.mock("@/commerce/webhook-verify", () => ({ verifyWebhookSignature: verifyWebhookSignatureMock }));
 vi.mock("@/commerce/session-verifier", () => ({ verifyCheckoutSession: verifyCheckoutSessionMock }));
+vi.mock("@/commerce/track-session-verifier", () => ({
+  verifyTrackCheckoutSession: verifyTrackCheckoutSessionMock,
+}));
 
 import { POST } from "../route";
 
@@ -25,9 +30,19 @@ function makeEvent(type: string, sessionId = "cs_test_abc123") {
   return { id: "evt_123", type, data: { object: { id: sessionId } } };
 }
 
+/** A completed event whose metadata marks it as an individual-track purchase. */
+function makeTrackEvent(type: string, sessionId = "cs_test_tracks1") {
+  return {
+    id: "evt_tracks",
+    type,
+    data: { object: { id: sessionId, metadata: { purchaseKind: "tracks", albumSlug: "the-long-room" } } },
+  };
+}
+
 beforeEach(() => {
   verifyWebhookSignatureMock.mockReset();
   verifyCheckoutSessionMock.mockReset();
+  verifyTrackCheckoutSessionMock.mockReset();
 });
 
 describe("POST /api/stripe/webhook", () => {
@@ -204,6 +219,143 @@ describe("POST /api/stripe/webhook", () => {
 
     const loggedText = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
     expect(loggedText).not.toContain("cs_test_abc123");
+    logSpy.mockRestore();
+  });
+});
+
+describe("POST /api/stripe/webhook — individual-track purchases", () => {
+  it("routes a track-purchase event to the track verifier", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.completed"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaidTracks",
+      albumSlug: "the-long-room",
+      tracks: [{ trackId: "t01", title: "One", trackNumber: 1, amountSubtotal: 149, currency: "usd", historicalPrice: false }],
+      amountTotal: 149,
+      currency: "usd",
+    });
+
+    const response = await POST(request("{}"));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ received: true });
+    expect(verifyTrackCheckoutSessionMock).toHaveBeenCalledWith("cs_test_tracks1");
+    expect(verifyCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps routing an album event to the album verifier", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeEvent("checkout.session.completed"),
+    });
+    verifyCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaid",
+      albumSlug: "the-long-room",
+      formatId: "digital",
+      amountTotal: 2200,
+      currency: "usd",
+    });
+
+    await POST(request("{}"));
+
+    expect(verifyCheckoutSessionMock).toHaveBeenCalledWith("cs_test_abc123");
+    expect(verifyTrackCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("verifies a multi-track async payment success", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.async_payment_succeeded"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaidTracks",
+      albumSlug: "the-long-room",
+      tracks: [
+        { trackId: "t01", title: "One", trackNumber: 1, amountSubtotal: 149, currency: "usd", historicalPrice: false },
+        { trackId: "t02", title: "Two", trackNumber: 2, amountSubtotal: 199, currency: "usd", historicalPrice: false },
+      ],
+      amountTotal: 348,
+      currency: "usd",
+    });
+
+    expect((await POST(request("{}"))).status).toBe(200);
+    expect(verifyTrackCheckoutSessionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("never verifies a failed async track payment", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.async_payment_failed"),
+    });
+
+    expect((await POST(request("{}"))).status).toBe(200);
+    expect(verifyTrackCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("asks Stripe to retry when track verification is transiently unavailable", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.completed"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({ outcome: "stripeUnavailable" });
+
+    expect((await POST(request("{}"))).status).toBe(503);
+  });
+
+  it.each([
+    "wrongPurchaseKind",
+    "metadataMismatch",
+    "unknownPrice",
+    "duplicateLineItem",
+    "invalidQuantity",
+    "amountMismatch",
+    "liveModeRejected",
+  ])("acknowledges the permanent track mismatch %s without retrying", async (outcome) => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.completed"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({ outcome });
+
+    expect((await POST(request("{}"))).status).toBe(200);
+  });
+
+  it("stays harmless when the same track event is delivered twice", async () => {
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.completed"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({
+      outcome: "validPaidTracks",
+      albumSlug: "the-long-room",
+      tracks: [],
+      amountTotal: 149,
+      currency: "usd",
+    });
+
+    const first = await POST(request("{}"));
+    const second = await POST(request("{}"));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    // No presigning, no download, no local mutation — replay changes nothing.
+    expect(verifyTrackCheckoutSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never logs the full track Session ID", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    verifyWebhookSignatureMock.mockResolvedValue({
+      ok: true,
+      event: makeTrackEvent("checkout.session.completed"),
+    });
+    verifyTrackCheckoutSessionMock.mockResolvedValue({ outcome: "unknownPrice" });
+
+    await POST(request("{}"));
+
+    const loggedText = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(loggedText).not.toContain("cs_test_tracks1");
     logSpy.mockRestore();
   });
 });

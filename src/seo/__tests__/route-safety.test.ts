@@ -96,10 +96,11 @@ describe("heading contract", () => {
       if (relative === `app${path.sep}page.tsx`) continue;
       const count = (source.match(/as="h1"|<h1[\s>]/g) ?? []).length;
 
-      // The Checkout return page is the one exception: it has two H1s in
-      // source, in mutually exclusive branches (verified payment vs. every
-      // failure state), so exactly one ever renders.
-      const expected = relative.includes("success") ? 2 : 1;
+      // The Checkout return page is the one exception: it declares an H1 per
+      // mutually exclusive branch, so exactly one ever renders. There are
+      // four — verified payment and failure, for each of the two purchase
+      // kinds (full album and individual tracks).
+      const expected = relative.includes("success") ? 4 : 1;
       expect(count, `${relative} declares ${count} H1s`).toBe(expected);
     }
   });

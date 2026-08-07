@@ -94,6 +94,26 @@ export const album = defineType({
       title: "Tracks",
       type: "array",
       of: [{ type: "track" }],
+      description:
+        "Each track's ID is its permanent identity — the featured preview links to it, and an individual-track purchase is recorded against it. IDs must be unique within the album.",
+      // A duplicate ID makes purchase mapping ambiguous, so the server-side
+      // readiness resolver refuses to sell ANY track on the album until it is
+      // fixed. Catching it here is what stops that from being a mystery.
+      validation: (rule) =>
+        rule.custom((value: Array<{ id?: string }> | undefined) => {
+          if (!Array.isArray(value)) return true;
+
+          const seen = new Set<string>();
+          const duplicates = new Set<string>();
+          for (const track of value) {
+            if (!track?.id) continue;
+            if (seen.has(track.id)) duplicates.add(track.id);
+            seen.add(track.id);
+          }
+
+          if (duplicates.size === 0) return true;
+          return `Duplicate track ID(s): ${[...duplicates].join(", ")}. Individual-track sales stay unavailable for this whole album until every ID is unique.`;
+        }),
     }),
     defineField({
       name: "featuredPreviewTrackId",

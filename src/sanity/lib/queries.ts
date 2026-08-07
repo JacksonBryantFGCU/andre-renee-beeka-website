@@ -78,12 +78,21 @@ const albumDetailFields = /* groq */ `{
   // Sanity CDN URL the browser fetches directly. Nothing about the paid
   // package (r2ObjectKey, downloadFilename) is projected here, and the two
   // must never be crossed — see src/content/normalize/preview.ts.
+  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the
+  // album-format fields above: r2ObjectKey here is the private full-quality
+  // audio file for this one track, never the preview clip and never the
+  // full-album ZIP. Like the format fields they are projected for the
+  // server's readiness resolver only — normalizeTracks keeps just the public
+  // display summary, so no Stripe or R2 value survives into the UI.
   tracks[]{
     id, trackNumber, title, duration, previewEnabled,
     "previewFileUrl": previewFile.asset->url,
     previewExternalUrl,
     previewLabel,
     previewApproxSeconds,
+    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,
+    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,
+    commerceVerificationStatus,
     verification ${verificationFields}
   },
   credits[]{

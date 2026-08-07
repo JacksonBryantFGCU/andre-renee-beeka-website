@@ -26,3 +26,15 @@ export function buildSuccessUrl(canonicalOrigin: string): string {
 export function buildCancelUrl(canonicalOrigin: string, trustedAlbumSlug: string): string {
   return `${canonicalOrigin}/albums/${encodeURIComponent(trustedAlbumSlug)}?checkout=cancelled`;
 }
+
+/**
+ * Cancel URL for an individual-track Checkout. Distinct marker from the
+ * full-album one so the album page can say which purchase was abandoned
+ * rather than showing album copy to someone who was buying two tracks.
+ *
+ * The slug is the trusted one from the resolved selection, never a
+ * browser-supplied redirect target.
+ */
+export function buildTrackCancelUrl(canonicalOrigin: string, trustedAlbumSlug: string): string {
+  return `${canonicalOrigin}/albums/${encodeURIComponent(trustedAlbumSlug)}?checkout=tracks-cancelled`;
+}
