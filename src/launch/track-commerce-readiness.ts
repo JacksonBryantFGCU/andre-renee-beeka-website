@@ -156,6 +156,47 @@ export function evaluateTrackCommerceReadiness(
       );
     }
 
+    // --- Fulfillment readiness (Phase 11C) ---------------------------------
+    // A track offered for sale whose paid file cannot actually be delivered
+    // is the worst failure mode available: the customer pays and gets
+    // nothing. In production that must block; in development it warns,
+    // because a half-configured track is a normal step along the way.
+    if (audit.hasPrivateAudioObject && !audit.objectKeyInTrackPrefix) {
+      findings.push(
+        productionBlocking(mode, {
+          scope,
+          code: "trackObjectOutsideTrackPrefix",
+          message: `${track}'s private audio object is not stored under this album's tracks/ folder, so download authorization will refuse it.`,
+        }),
+      );
+    }
+
+    if (audit.readiness === "testReady" && !audit.fulfillmentConfigComplete) {
+      findings.push(
+        mode === "production"
+          ? blocking({
+              scope,
+              code: "trackFulfillmentIncomplete",
+              message: `${track} can be bought but its download configuration is incomplete — a customer would pay and receive nothing.`,
+            })
+          : warning({
+              scope,
+              code: "trackFulfillmentIncomplete",
+              message: `${track} is sellable but its download configuration is incomplete — a purchase would not deliver a file.`,
+            }),
+      );
+    }
+
+    if (audit.fulfillmentConfigComplete && !audit.fileSizeRecorded) {
+      findings.push(
+        warning({
+          scope,
+          code: "trackFileSizeNotRecorded",
+          message: `${track} has no recorded byte size, so the download check cannot confirm the stored object is the intended file.`,
+        }),
+      );
+    }
+
     // --- Test mode ---------------------------------------------------------
     // Same reading as the album-format check: `testReady` is the highest
     // state the resolver models, so a fully configured track is by definition

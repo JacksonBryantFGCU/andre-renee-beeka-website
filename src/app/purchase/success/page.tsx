@@ -6,6 +6,7 @@ import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { DownloadAction } from "@/components/purchase/DownloadAction";
+import { PurchasedTrackDownloads } from "@/components/purchase/PurchasedTrackDownloads";
 import { getAlbumBySlug } from "@/content";
 import { verifyCheckoutSession, type SessionVerificationOutcome } from "@/commerce/session-verifier";
 import {
@@ -149,8 +150,6 @@ async function TrackPurchaseResult({
   result: TrackSessionVerificationOutcome;
   sessionId: string;
 }) {
-  void sessionId; // Never rendered, never linked — kept out of the markup entirely.
-
   if (result.outcome === "validPaidTracks") {
     const album = await getAlbumBySlug(result.albumSlug);
 
@@ -168,24 +167,18 @@ async function TrackPurchaseResult({
             {result.tracks.length === 1 ? "1 track" : `${result.tracks.length} tracks`}
           </Text>
 
-          <ul className="mt-[22px] list-none border-t border-sand p-0">
-            {result.tracks.map((track) => (
-              <li
-                className="flex items-baseline justify-between gap-[16px] border-b border-sand py-[11px]"
-                key={track.trackId}
-              >
-                <span className="flex min-w-0 items-baseline gap-[12px]">
-                  <span className="font-meta text-[17px] text-graphite">
-                    {String(track.trackNumber).padStart(2, "0")}
-                  </span>
-                  <span className="min-w-0 text-[17px] text-ink">{track.title}</span>
-                </span>
-                <span className="shrink-0 font-meta text-[17px] text-graphite">
-                  {formatAmount(track.amountSubtotal, track.currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {/* One secure download per purchased track. The Session ID is
+              already in this page's URL; no object key, Price ID, or
+              presigned URL is passed into client props. */}
+          <PurchasedTrackDownloads
+            sessionId={sessionId}
+            tracks={result.tracks.map((track) => ({
+              trackId: track.trackId,
+              title: track.title,
+              trackNumber: track.trackNumber,
+              amountLabel: formatAmount(track.amountSubtotal, track.currency),
+            }))}
+          />
 
           <p className="mt-[16px] flex items-baseline justify-between gap-[16px] text-[18px]">
             <span className="font-meta tracking-[0.08em] text-graphite uppercase">Total paid</span>
@@ -196,11 +189,6 @@ async function TrackPurchaseResult({
 
           <Text className="mt-[18px] text-graphite" size="base">
             This is a Stripe test-mode transaction — no real charge was made.
-          </Text>
-
-          <Text className="mt-[14px] text-graphite" size="base">
-            Downloads for individual tracks are still being connected, so there is nothing to
-            download from this page yet. Your payment is recorded with Stripe.
           </Text>
 
           {album ? (

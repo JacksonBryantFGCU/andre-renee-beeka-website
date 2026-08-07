@@ -82,6 +82,21 @@ export const MAX_TRACK_SELECTION = 25;
  */
 export const MAX_REASONABLE_TRACK_OBJECT_BYTES = 1024 * 1024 * 1024;
 
+/**
+ * The private prefix a track's paid audio object must live under, derived
+ * from a trusted album slug — never from a request value, and never
+ * hardcoded to one album.
+ *
+ * This is structural containment, not decoration: it keeps a track purchase
+ * from reaching anything outside its own album's track folder, the
+ * full-album ZIP included (that lives beside `tracks/`, not inside it).
+ * Lives here rather than beside the authorizer so CLI diagnostics can check
+ * the same rule without importing a `server-only` module.
+ */
+export function expectedTrackObjectPrefix(albumSlug: string): string {
+  return `albums/${albumSlug}/tracks/`;
+}
+
 export function isValidTrackFileSize(value: number | null | undefined): value is number {
   return (
     typeof value === "number" &&

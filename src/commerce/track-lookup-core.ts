@@ -28,11 +28,14 @@ import type {
   TrustedTrackCommerceLookup,
 } from "./track-types";
 import {
+  expectedTrackObjectPrefix,
+  isExpectedTrackExtension,
   isSupportedPaidTrackAudioType,
   isValidAlbumSlugShape,
   isValidTrackId,
   MAX_TRACK_SELECTION,
 } from "./track-validation";
+import { isSafeDownloadFilename, isValidObjectKey } from "./validation";
 import { sumMinorAmounts } from "./money";
 
 /* -------------------------------------------------------------------------- */
@@ -68,6 +71,17 @@ export interface TrackCommerceAudit {
   /** Download is switched on but the private object is missing. */
   downloadEnabledWithoutObject: boolean;
   verified: boolean;
+  /* --- Phase 11C fulfillment readiness (booleans only) ------------------- */
+  /** A private audio object key is configured at all. */
+  hasPrivateAudioObject: boolean;
+  /** Download delivery is switched on for this track. */
+  downloadEnabled: boolean;
+  /** The object key sits under `albums/<slug>/tracks/`, as fulfillment requires. */
+  objectKeyInTrackPrefix: boolean;
+  /** A byte size is recorded, enabling the R2 size cross-check at download time. */
+  fileSizeRecorded: boolean;
+  /** Everything the download authorizer checks without touching the network passes. */
+  fulfillmentConfigComplete: boolean;
 }
 
 /** Filenames and keys that read as development artefacts rather than product. */
@@ -378,6 +392,23 @@ export async function collectTrackCommerceAudits(): Promise<TrackCommerceAudit[]
         currency: track.price?.currency || null,
         downloadEnabledWithoutObject: Boolean(track.audio?.downloadEnabled) && objectKey.length === 0,
         verified: track.verificationStatus === "verified",
+        hasPrivateAudioObject: objectKey.length > 0,
+        downloadEnabled: Boolean(track.audio?.downloadEnabled),
+        objectKeyInTrackPrefix:
+          objectKey.length > 0 && objectKey.startsWith(expectedTrackObjectPrefix(album.slug)),
+        fileSizeRecorded: track.audio?.approxFileSizeBytes !== undefined,
+        // Mirrors the network-free half of `authorizePurchasedTrackDownload`,
+        // so the preflight can say whether a paid download would succeed
+        // without ever performing one.
+        fulfillmentConfigComplete:
+          objectKey.length > 0 &&
+          isValidObjectKey(objectKey) &&
+          objectKey.startsWith(expectedTrackObjectPrefix(album.slug)) &&
+          isSafeDownloadFilename(filename) &&
+          isSupportedPaidTrackAudioType(track.audio?.contentType) &&
+          isExpectedTrackExtension(filename, track.audio?.contentType ?? "") &&
+          Boolean(track.audio?.downloadEnabled) &&
+          track.verificationStatus === "verified",
       });
     }
   }

@@ -1646,6 +1646,158 @@ harmless: no presigning, no download, no local mutation, no database.
 6. Cancel one attempt and confirm the track-specific notice.
 7. Confirm the Stripe Dashboard shows the payments in **test mode** only.
 
+### Phase 11C: per-track private fulfillment
+
+Phase 11C. A paid track purchase now delivers the actual audio: one secure,
+short-lived download per purchased track. Still Stripe **test mode**, still
+no accounts and no order database.
+
+#### Hybrid fulfillment, side by side
+
+| | Full album | Individual track |
+| --- | --- | --- |
+| Route | `POST /api/download` | `POST /api/download/track` |
+| Request | `{ sessionId }` | `{ sessionId, trackId }` |
+| Object | one private **ZIP** | one private **audio file** |
+| Delivered | one link | **one link per purchased track** |
+| Contains | FLAC + MP3, artwork, liner notes, credits, extras | that track's audio, nothing else |
+
+Intended production object layout:
+
+```
+albums/
+└── <album-slug>/
+    ├── <album-slug>-full-album.zip
+    └── tracks/
+        ├── 01-track-name.flac
+        ├── 02-track-name.flac
+        └── ...
+```
+
+**Artwork and extras belong only in the full-album ZIP.** No per-track ZIP is
+ever created, and no archive is generated at runtime — a five-track purchase
+produces five download buttons, not a bundle.
+
+#### Entitlement
+
+Unchanged from V1: **the paid Stripe Session is the entitlement.** No order
+database, no customer account, no email recovery, no durable local record.
+
+Every click re-authorizes from scratch. The authorizer answers two
+deliberately separate questions:
+
+1. **What was paid for?** Re-verified against Stripe via the Phase 11B
+   `verifyTrackCheckoutSession`, from **finalized line items** — reused, not
+   reimplemented, so there is exactly one interpretation of a track purchase
+   in the codebase. The requested track must appear in that verified set;
+   metadata alone never grants access.
+2. **Can it be delivered right now?** Re-resolved fresh from published
+   content plus an R2 HEAD. This can legitimately become "no".
+
+#### Current-fulfillment policy
+
+Does **not** block a past purchase:
+
+- the display **Price changed** (entitlement came from finalized line items);
+- the track was **retitled**, or the album **reordered** (identity is the
+  stable ID);
+- **individual sale was switched off** — that stops new checkouts; it would
+  be wrong to retroactively confiscate something already bought. This is why
+  fulfillment uses `getTrustedAlbumTrackCommerce` rather than
+  `getTrustedTrackCommerce`, whose `testReady` bar includes `individualSaleEnabled`.
+
+**Does** block, failing closed:
+
+- **download disabled** — an explicit instruction to stop delivering;
+- the **track ID changed or the track was removed** — nothing can be matched
+  safely, and guessing risks delivering the wrong recording;
+- **missing or invalid** private audio configuration;
+- **commerce verification withdrawn** — that flag means a maintainer
+  confirmed this Price maps to this file; once withdrawn the mapping is in
+  doubt, and handing a paying customer the wrong recording is worse than a
+  calm "temporarily unavailable";
+- the **R2 object is missing** or fails its checks. A replaced object is
+  allowed only when it still matches the current configuration.
+
+When fulfillment is blocked, the success page still shows the purchased track
+and **never suggests the payment did not happen** — it says the file is
+temporarily unavailable and links to contact.
+
+#### R2 verification before any link
+
+A HEAD (never a body fetch) must show: the object exists, is non-zero, is
+within the size ceiling, its content type matches the configured type, its
+byte size matches when one is recorded, and the filename extension agrees
+with the type. Two independent structural guarantees keep a track purchase
+away from the album ZIP: the content type must be a **paid track audio type**
+(FLAC or MP3, which a ZIP can never satisfy), and the key must sit under
+`albums/<verified-slug>/tracks/` — derived from the verified album slug, never
+hardcoded and never taken from the request. ETag is deliberately not treated
+as a checksum; for multipart uploads it isn't one.
+
+#### Temporary links
+
+Reuses the existing presigner: GET-only, ~300 seconds, `Content-Disposition:
+attachment` with the trusted filename. The browser chooses no expiration, no
+object key, and no filename. Links are generated **only on click** — loading
+the success page presigns nothing — and are never persisted, stored, or
+logged. The same valid paid Session may request replacements indefinitely.
+
+A presigned URL is a bearer credential until it expires: anyone holding it can
+use it, and it is not a one-time download.
+
+#### Rate limiting
+
+A separate `download:track` scope, **30 requests per 10 minutes** per
+privacy-conscious client identifier — higher than the album's 20 because one
+purchase legitimately produces several clicks plus re-requests after
+expiry. `429` with `Retry-After`. As with every limiter here, it is
+**in-memory and per-instance**: it does not survive a restart and is not
+shared across serverless instances.
+
+#### Per-track download UI
+
+One row per purchased track: number, title, amount paid, and a Download
+button whose accessible name includes the track title. State is keyed by
+track ID, so one track's pending or failed state never disables another, a
+duplicate click on the same track is ignored while pending, and a failure
+stays recoverable. There is no "Download all" and no automatic multi-download
+— clicking one track downloads exactly that track.
+
+#### Webhook
+
+Unchanged by this phase, and deliberately so: it verifies track Sessions but
+**generates no download URL and touches no R2 object**. Delivery happens only
+in response to a customer clicking.
+
+#### Accepted V1 limitations
+
+- **The Session is the entitlement.** Lose the success URL and there is no
+  account or email to recover it from. Anyone with the Session ID can request
+  links for the tracks that Session bought.
+- No purchase history, no re-download portal, no receipt email.
+- Rate limits are per-instance and reset on restart.
+- No durable webhook event deduplication.
+
+#### Manual test workflow
+
+1. `pnpm dev`, plus `stripe listen --forward-to
+   localhost:3000/api/stripe/webhook`.
+2. Buy one track with test card `4242 4242 4242 4242`.
+3. Confirm one download row, download it, confirm the file and filename.
+4. Buy two tracks; confirm two rows and that each downloads independently.
+5. Disable **Download enabled** for one purchased track in Sanity, publish,
+   and confirm that row reports unavailable while the other still works.
+
+#### Production migration
+
+Before real money: replace every test object with the real master, record
+each byte size, move to live-mode Stripe Products/Prices (a deliberate
+separate activation), confirm every track ID is final, set each track's
+**Commerce verification status** to *Verified*, and confirm no key or
+filename still reads as test/dummy. `pnpm commerce:diagnose-tracks -- connect`
+and `pnpm content:preflight -- production` must both come back clean.
+
 ### Phase 11B boundaries
 
 Built: request contract, route, trusted selection, per-Price verification,
@@ -2524,12 +2676,9 @@ Not implemented, and explicitly out of scope for the current phase:
 - Customer accounts, account-based purchase history, and a durable order
   database — Phase 7D's entitlement model is the paid Stripe Session itself,
   not a database row (see "V1 Session-based entitlement model" above)
-- Individual-track **download fulfillment** — Phase 11B connected multi-line
-  track Checkout in test mode (see [Phase 11B
-  boundaries](#phase-11b-boundaries)), but per-track presigned downloads and
-  the track fulfillment endpoint (11C) are not implemented, so a paid track
-  purchase currently delivers no file
 - A cross-album cart, a persistent cart, or a cart page of any kind
+- Per-track ZIPs, dynamically generated combined archives, or any bulk
+  "download all" action — a multi-track purchase delivers one link per track
 - Commerce email of any kind, including resend-download and receipt emails
   (the Resend integration added in Phase 9 serves the contact form only)
 - Durable webhook event-id deduplication (requires a persistent store)

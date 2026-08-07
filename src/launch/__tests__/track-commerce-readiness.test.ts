@@ -20,6 +20,11 @@ function audit(overrides: Partial<TrackCommerceAudit> = {}): TrackCommerceAudit 
     currency: "usd",
     downloadEnabledWithoutObject: false,
     verified: true,
+    hasPrivateAudioObject: true,
+    downloadEnabled: true,
+    objectKeyInTrackPrefix: true,
+    fileSizeRecorded: true,
+    fulfillmentConfigComplete: true,
     ...overrides,
   };
 }
@@ -108,6 +113,51 @@ describe("evaluateTrackCommerceReadiness", () => {
     );
 
     expect(severityOf(findings, "trackMixedCurrency")).toBe("blocking");
+  });
+
+  /* --- Fulfillment readiness (Phase 11C) --------------------------------- */
+
+  it("blocks production when a sellable track cannot actually be delivered", () => {
+    const undeliverable = audit({ fulfillmentConfigComplete: false });
+
+    expect(severityOf(run([undeliverable], "production"), "trackFulfillmentIncomplete")).toBe(
+      "blocking",
+    );
+    expect(severityOf(run([undeliverable], "development"), "trackFulfillmentIncomplete")).toBe(
+      "warning",
+    );
+  });
+
+  it("flags an object stored outside the album's tracks folder", () => {
+    const misplaced = audit({ objectKeyInTrackPrefix: false, fulfillmentConfigComplete: false });
+
+    expect(severityOf(run([misplaced], "production"), "trackObjectOutsideTrackPrefix")).toBe(
+      "blocking",
+    );
+  });
+
+  it("warns when no byte size is recorded for a deliverable track", () => {
+    expect(
+      severityOf(run([audit({ fileSizeRecorded: false })], "development"), "trackFileSizeNotRecorded"),
+    ).toBe("warning");
+  });
+
+  it("stays quiet about fulfillment for a track that is not offered for sale", () => {
+    const findings = run(
+      [audit({ individualSaleEnabled: false, fulfillmentConfigComplete: false })],
+      "production",
+    );
+
+    expect(codes(findings)).not.toContain("trackFulfillmentIncomplete");
+    expect(codes(findings)).toContain("noIndividualTrackSales");
+  });
+
+  it("reports a fully deliverable track with no fulfillment complaint", () => {
+    const findings = run([audit()], "development");
+
+    expect(codes(findings)).not.toContain("trackFulfillmentIncomplete");
+    expect(codes(findings)).not.toContain("trackObjectOutsideTrackPrefix");
+    expect(codes(findings)).not.toContain("trackFileSizeNotRecorded");
   });
 
   it("never prints a private value", () => {

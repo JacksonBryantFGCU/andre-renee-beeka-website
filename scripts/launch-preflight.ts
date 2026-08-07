@@ -117,7 +117,7 @@ async function main() {
 
   console.log("");
   console.log(
-    `${TAG} tracksOfferedIndividually=${content.tracksOfferedIndividually} (test-mode track Checkout is connected; per-track download fulfillment is not — Phase 11C)`,
+    `${TAG} tracksOfferedIndividually=${content.tracksOfferedIndividually} (test-mode track Checkout and per-track download fulfillment are both connected; entitlement is the paid Stripe Session — no order database)`,
   );
 
   console.log("");

@@ -27,9 +27,12 @@ import { getCommerceConfigStatus } from "../src/commerce/env";
 import { findDuplicateTrackIds, resolveTrackCommerceReadiness } from "../src/commerce/track-readiness";
 import type { RawSanityTrackCommerce } from "../src/commerce/track-sanity-mapping";
 import { mapSanityTrackToTrustedCommerce } from "../src/commerce/track-sanity-mapping";
-import { MAX_TRACK_SELECTION } from "../src/commerce/track-validation";
+import {
+  expectedTrackObjectPrefix,
+  MAX_TRACK_SELECTION,
+} from "../src/commerce/track-validation";
 import type { StripePriceRef } from "../src/commerce/types";
-import { maskObjectKey } from "../src/commerce/validation";
+import { DEFAULT_PRESIGN_EXPIRATION_SECONDS, maskObjectKey } from "../src/commerce/validation";
 import { isSanityConfigured } from "../src/sanity/lib/env-check";
 
 const TAG = "[commerce:diagnose-tracks]";
@@ -99,6 +102,9 @@ async function runConfigReport(): Promise<ProbeTarget[]> {
 
   let enabledCount = 0;
   let readyCount = 0;
+  let fulfillmentConfigured = 0;
+  let downloadEnabledCount = 0;
+  let prefixOkCount = 0;
 
   for (const album of albums) {
     if (!album.slug) continue;
@@ -120,6 +126,17 @@ async function runConfigReport(): Promise<ProbeTarget[]> {
 
       if (track.individualSaleEnabled) enabledCount += 1;
       if (readiness.state === "testReady") readyCount += 1;
+
+      // Fulfillment-side counters (Phase 11C). Booleans only — the key
+      // itself is never printed, only whether it sits under the private
+      // per-album track prefix the authorizer requires.
+      if (track.audio?.objectKey) {
+        fulfillmentConfigured += 1;
+        if (track.audio.downloadEnabled) downloadEnabledCount += 1;
+        if (track.audio.objectKey.startsWith(expectedTrackObjectPrefix(album.slug))) {
+          prefixOkCount += 1;
+        }
+      }
 
       console.log(
         [
@@ -155,16 +172,29 @@ async function runConfigReport(): Promise<ProbeTarget[]> {
   console.log("");
   console.log(`${TAG} tracksOfferedIndividually=${enabledCount} tracksTestReady=${readyCount}`);
 
-  // Phase 11B capability summary. Deliberately states what is NOT connected
-  // as plainly as what is — a diagnostic that only lists green checks invites
-  // the reader to assume the rest works.
+  // Capability summary. Deliberately states what is NOT connected as plainly
+  // as what is — a diagnostic that only lists green checks invites the reader
+  // to assume the rest works.
   console.log(
     [
       `${TAG} trackCheckoutRoute=POST /api/checkout/tracks`,
+      `trackDownloadRoute=POST /api/download/track`,
       `maxSelectableTracks=${MAX_TRACK_SELECTION}`,
       `supportedCurrency=${SUPPORTED_TRACK_CURRENCY}`,
       `sameAlbumOnly=true`,
-      `trackDownloadFulfillment=notConnected`,
+    ].join(" "),
+  );
+
+  const { getCommerceConfigStatus: configStatus } = await import("../src/commerce/env");
+  const presigningReady = configStatus() === "foundationConfigured";
+  console.log(
+    [
+      `${TAG} fulfillment: tracksWithPrivateAudio=${fulfillmentConfigured}`,
+      `tracksDownloadEnabled=${downloadEnabledCount}`,
+      `keysInExpectedTrackPrefix=${prefixOkCount}/${fulfillmentConfigured}`,
+      `presigningConfigured=${presigningReady}`,
+      `linkLifetimeSeconds=${DEFAULT_PRESIGN_EXPIRATION_SECONDS}`,
+      `entitlement=paidStripeSession`,
     ].join(" "),
   );
 
