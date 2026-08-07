@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Meta } from "@/components/ui/Meta";
 import { cn } from "@/lib/cn";
 import type { Track } from "@/data/types";
+import { FadeIn } from "@/motion/FadeIn";
 import { buildTrackCheckoutPayload } from "./track-selection";
 import { isSelectableTrack, type TrackSelectionState } from "./useTrackSelection";
 
@@ -195,9 +196,11 @@ export function TrackSelector({
       </div>
 
       {checkoutStatus === "error" ? (
-        <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
-          {CHECKOUT_ERROR_MESSAGE}
-        </p>
+        <FadeIn>
+          <p aria-live="polite" className="mt-[14px] text-[16px] text-graphite" role="alert">
+            {CHECKOUT_ERROR_MESSAGE}
+          </p>
+        </FadeIn>
       ) : null}
 
       {/* Honest about the boundary: payment works, delivery does not yet. */}

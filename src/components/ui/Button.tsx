@@ -5,7 +5,13 @@ import { cn } from "@/lib/cn";
 /**
  * Square buttons — the design uses no border radius and no shadow anywhere.
  * Every variant carries a 1px border so filled and outlined buttons share a
- * height, and hover is a 200ms colour change only.
+ * height, and hover is a 200ms colour change.
+ *
+ * The only movement is a 1px press: `active:` rather than `hover:`, so it
+ * reads as tactile feedback on touch (where there is no hover) as well as with
+ * a pointer. It is deliberately not a hover lift — a button that moves under
+ * the cursor is harder to hit. Disabled buttons are excluded, and the global
+ * reduced-motion rule collapses the transition.
  */
 const variants = {
   /** Filled action on light surfaces. */
@@ -30,7 +36,9 @@ const sizes = {
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-none border font-semibold " +
-  "whitespace-nowrap cursor-pointer transition-colors duration-200 " +
+  "whitespace-nowrap cursor-pointer duration-200 " +
+  "transition-[background-color,border-color,color,transform] " +
+  "active:translate-y-px disabled:active:translate-y-0 motion-reduce:transform-none " +
   "disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-fg " +
   "disabled:border-disabled-bg disabled:hover:bg-disabled-bg";
 

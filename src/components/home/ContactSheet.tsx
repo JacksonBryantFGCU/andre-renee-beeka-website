@@ -6,6 +6,8 @@ import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { contactSheetContent } from "@/data/home";
 import type { GalleryImage } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 
 /**
  * Five-frame mosaic. On desktop the first frame is wider and spans both rows;
@@ -22,7 +24,7 @@ export function ContactSheet({ images }: { images: GalleryImage[] }) {
 
   return (
     <Section spacing="lg" tone="black">
-      <div className="flex flex-wrap items-end justify-between gap-[24px]">
+      <Reveal className="flex flex-wrap items-end justify-between gap-[24px]">
         <div>
           <Eyebrow tone="dark">{contactSheetContent.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[12px]" size="sectionMd">
@@ -36,18 +38,22 @@ export function ContactSheet({ images }: { images: GalleryImage[] }) {
         >
           {contactSheetContent.cta.label}
         </Button>
-      </div>
+      </Reveal>
 
-      <div className="mt-[34px] grid grid-cols-1 gap-[14px] md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
-        <figure className="m-0 md:col-span-2 lg:col-span-1 lg:row-span-2">
+      <Stagger className="mt-[34px] grid grid-cols-1 gap-[14px] md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+        <StaggerItem
+          as="figure"
+          className="m-0 md:col-span-2 lg:col-span-1 lg:row-span-2"
+          variant="scaleIn"
+        >
           <PlaceholderMedia className="h-full" media={lead} />
-        </figure>
+        </StaggerItem>
         {rest.map((media, index) => (
-          <figure className="m-0" key={index}>
+          <StaggerItem as="figure" className="m-0" key={index} variant="scaleIn">
             <PlaceholderMedia media={media} />
-          </figure>
+          </StaggerItem>
         ))}
-      </div>
+      </Stagger>
 
       <Meta className="mt-[14px] block text-smoke" size="xs">
         {contactSheetContent.caption}

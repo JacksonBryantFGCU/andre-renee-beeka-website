@@ -4,6 +4,7 @@ import { primaryNav, siteSettings as placeholderSiteSettings } from "@/data/site
 import type { SiteSettings } from "@/data/types";
 import { Container } from "./Container";
 import { MobileMenu } from "./MobileMenu";
+import { NavLink } from "./NavLink";
 
 const SHOP_HREF = "/albums";
 
@@ -64,16 +65,12 @@ export function SiteHeader({
           className="ml-auto hidden items-center gap-[30px] lg:flex"
         >
           {primaryNav.map((item) => (
-            <Link
-              className="border-b-2 border-transparent py-2 text-[16px] font-medium text-cream transition-colors duration-200 hover:border-denim"
-              href={item.href}
-              key={item.href}
-            >
+            <NavLink href={item.href} key={item.href}>
               {item.label}
-            </Link>
+            </NavLink>
           ))}
           <Link
-            className="border border-cream bg-cream px-[20px] py-[12px] text-[15px] font-semibold text-amp-black transition-colors duration-200 hover:bg-sleeve"
+            className="border border-cream bg-cream px-[20px] py-[12px] text-[15px] font-semibold text-amp-black transition-[background-color,transform] duration-200 hover:bg-sleeve active:translate-y-px"
             href={SHOP_HREF}
           >
             Shop Albums

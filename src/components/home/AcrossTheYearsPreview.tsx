@@ -7,6 +7,8 @@ import { Text } from "@/components/ui/Text";
 import { collaborationDisclaimer } from "@/data/collaborations";
 import { yearsPreviewContent } from "@/data/home";
 import type { Collaboration } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 
 /**
  * Up to six entries from the collaboration archive.
@@ -19,7 +21,7 @@ import type { Collaboration } from "@/data/types";
 export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] }) {
   return (
     <Section spacing="lg" tone="teal">
-      <div className="flex flex-wrap items-end justify-between gap-[24px] border-b border-signal-teal/45 pb-[22px]">
+      <Reveal className="flex flex-wrap items-end justify-between gap-[24px] border-b border-signal-teal/45 pb-[22px]">
         <div>
           <Eyebrow tone="dark">{yearsPreviewContent.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[12px] max-w-[22ch]" size="sectionLg">
@@ -33,11 +35,15 @@ export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] })
         >
           {yearsPreviewContent.cta.label}
         </Button>
-      </div>
+      </Reveal>
 
-      <ul className="mt-[8px] grid list-none grid-cols-1 gap-0 p-0 md:grid-cols-2 lg:grid-cols-3">
+      <Stagger
+        as="ul"
+        className="mt-[8px] grid list-none grid-cols-1 gap-0 p-0 md:grid-cols-2 lg:grid-cols-3"
+      >
         {entries.map((entry) => (
-          <li
+          <StaggerItem
+            as="li"
             className="border-b border-cream/14 py-[26px] pr-[26px]"
             key={entry.id}
           >
@@ -52,9 +58,9 @@ export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] })
                 Relationship to be confirmed
               </Meta>
             )}
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
 
       <Text className="mt-[24px] max-w-[80ch] text-smoke" size="xs">
         {collaborationDisclaimer}

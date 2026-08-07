@@ -44,6 +44,38 @@ const treatments: Record<
 
 export type CaptionPlacement = "none" | "scrim" | "solid";
 
+/**
+ * The caption bar drawn over a frame.
+ *
+ * Exported because a caption must not move with a parallaxing image: the bar
+ * is anchored to the bottom of the frame, so a translating layer would carry
+ * it out of the clip and cut it off. The hero renders this as a static sibling
+ * of the moving media instead — see `components/home/Hero.tsx`.
+ */
+export function MediaCaption({
+  media,
+  placement,
+}: {
+  media: MediaAsset;
+  placement: Exclude<CaptionPlacement, "none">;
+}) {
+  if (!media.caption) return null;
+
+  return (
+    <span
+      className={cn(
+        "absolute inset-x-0 bottom-0 px-[16px] py-[14px] font-meta text-[16px] tracking-[0.1em] text-cream uppercase",
+        placement === "scrim"
+          ? "bg-gradient-to-t from-[rgba(21,21,21,0.85)] to-transparent"
+          : "bg-[rgba(21,21,21,0.82)]",
+      )}
+    >
+      {media.caption}
+      {media.credit ? ` · ${media.credit}` : null}
+    </span>
+  );
+}
+
 interface PlaceholderMediaProps {
   media: MediaAsset;
   /** Overrides the ratio carried by the asset. */
@@ -118,19 +150,9 @@ export function PlaceholderMedia({
         </span>
       )}
 
-      {captionPlacement !== "none" && media.caption ? (
-        <span
-          className={cn(
-            "absolute inset-x-0 bottom-0 px-[16px] py-[14px] font-meta text-[16px] tracking-[0.1em] text-cream uppercase",
-            captionPlacement === "scrim"
-              ? "bg-gradient-to-t from-[rgba(21,21,21,0.85)] to-transparent"
-              : "bg-[rgba(21,21,21,0.82)]",
-          )}
-        >
-          {media.caption}
-          {media.credit ? ` · ${media.credit}` : null}
-        </span>
-      ) : null}
+      {captionPlacement === "none" ? null : (
+        <MediaCaption media={media} placement={captionPlacement} />
+      )}
     </div>
   );
 }

@@ -19,6 +19,8 @@ import {
   getAlbumSlugs,
   getRelatedAlbums,
 } from "@/content";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { JsonLdScript } from "@/seo/JsonLdScript";
 import { buildRouteMetadata } from "@/seo/metadata";
 import { getSeoContext } from "@/seo/route-metadata";
@@ -139,49 +141,61 @@ export default async function AlbumPage({
         tone="sleeve"
       >
         <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-2 lg:gap-[64px]">
+          {/* The reveal goes INSIDE the sticky element, never around it: a
+              transformed ancestor breaks `position: sticky` outright. */}
           <div className="lg:sticky lg:top-[calc(var(--header-height)+22px)]">
-            <AlbumArt
-              caption={albumCoverNote}
-              cover={album.cover}
-              overlay={
-                <>
-                  <AvailabilityBadge
-                    availability={album.availability}
-                    className="absolute top-0 left-0"
-                  />
-                  {commitment ? (
-                    <CauseBadge className="absolute top-0 right-0" />
-                  ) : null}
-                </>
-              }
-              priority
-              sizes="(max-width: 1000px) 100vw, 50vw"
-            />
+            <Reveal onMount variant="rise">
+              <AlbumArt
+                caption={albumCoverNote}
+                cover={album.cover}
+                overlay={
+                  <>
+                    <AvailabilityBadge
+                      availability={album.availability}
+                      className="absolute top-0 left-0"
+                    />
+                    {commitment ? (
+                      <CauseBadge className="absolute top-0 right-0" />
+                    ) : null}
+                  </>
+                }
+                priority
+                sizes="(max-width: 1000px) 100vw, 50vw"
+              />
+            </Reveal>
           </div>
 
           <div>
-            <Eyebrow tone="light">Album · {album.releaseDate}</Eyebrow>
+            <Reveal onMount variant="rise">
+              <Eyebrow tone="light">Album · {album.releaseDate}</Eyebrow>
 
-            <Heading as="h1" className="mt-[14px]" size="album">
-              {album.title}
-            </Heading>
+              <Heading as="h1" className="mt-[14px]" size="album">
+                {album.title}
+              </Heading>
+            </Reveal>
 
-            <Text className="mt-[20px] max-w-[52ch] text-ink-soft" size="intro">
-              {album.description}
-            </Text>
+            <Reveal delay={0.1} onMount>
+              <Text className="mt-[20px] max-w-[52ch] text-ink-soft" size="intro">
+                {album.description}
+              </Text>
+            </Reveal>
 
-            <PurchasePanel
-              album={album}
-              cancelled={checkout === "cancelled"}
-              className="mt-[30px]"
-              tracksCancelled={checkout === "tracks-cancelled"}
-            />
+            {/* The purchase panel reveals as one block and nothing inside it
+                is gated on the animation — the price, the format controls, and
+                the buy action are all in the document from the first frame. */}
+            <Reveal className="mt-[30px]" delay={0.16} onMount>
+              <PurchasePanel
+                album={album}
+                cancelled={checkout === "cancelled"}
+                tracksCancelled={checkout === "tracks-cancelled"}
+              />
+            </Reveal>
 
             {commitment ? (
               <DonationDisclosure className="mt-[22px]" commitment={commitment} />
             ) : null}
 
-            <div className="mt-[24px]">
+            <Reveal className="mt-[24px]">
               <h2 className="font-meta text-[17px] tracking-[0.12em] text-graphite uppercase">
                 Listen elsewhere
               </h2>
@@ -208,7 +222,7 @@ export default async function AlbumPage({
                   </li>
                 ))}
               </ul>
-            </div>
+            </Reveal>
           </div>
         </div>
       </Section>
@@ -216,7 +230,7 @@ export default async function AlbumPage({
       {/* Tracks and liner notes -------------------------------------------- */}
       <Section innerClassName="py-[76px]" spacing="none" tone="black">
         <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-2 lg:gap-[64px]">
-          <div>
+          <Reveal>
             <Heading as="h2" className="mb-[6px]" size="panel">
               Tracks
             </Heading>
@@ -238,9 +252,9 @@ export default async function AlbumPage({
                 Track listing to be supplied by the artists
               </Meta>
             )}
-          </div>
+          </Reveal>
 
-          <div>
+          <Reveal delay={0.08}>
             <Heading as="h2" className="mb-[20px]" size="panel">
               Liner notes
             </Heading>
@@ -284,21 +298,25 @@ export default async function AlbumPage({
                 Credits pending confirmation by the artists
               </Meta>
             ) : null}
-          </div>
+          </Reveal>
         </div>
       </Section>
 
       {/* Related ----------------------------------------------------------- */}
       {related.length > 0 ? (
         <Section innerClassName="py-[72px]" spacing="none" tone="sleeve">
-          <Heading as="h2" className="mb-[26px]" size="sectionSm">
-            Related releases
-          </Heading>
-          <div className="grid grid-cols-2 gap-[26px] lg:grid-cols-4">
+          <Reveal>
+            <Heading as="h2" className="mb-[26px]" size="sectionSm">
+              Related releases
+            </Heading>
+          </Reveal>
+          <Stagger className="grid grid-cols-2 gap-[26px] lg:grid-cols-4">
             {related.map((item) => (
-              <AlbumCardMini album={item} key={item.id} />
+              <StaggerItem className="h-full" key={item.id}>
+                <AlbumCardMini album={item} />
+              </StaggerItem>
             ))}
-          </div>
+          </Stagger>
         </Section>
       ) : null}
     </>

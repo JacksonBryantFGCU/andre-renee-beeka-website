@@ -7,6 +7,8 @@ import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { getAlbums } from "@/content";
 import { catalogIntro } from "@/data/albums";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { buildRouteMetadata } from "@/seo/metadata";
 import { getSeoContext } from "@/seo/route-metadata";
 
@@ -25,18 +27,22 @@ export default async function AlbumsPage() {
   return (
     <>
       <Section spacing="sm" tone="black">
-        <Eyebrow tone="dark">{catalogIntro.eyebrow}</Eyebrow>
-        <Heading as="h1" className="mt-[14px]" size="pageSm">
-          {catalogIntro.title}
-        </Heading>
-        <Text className="mt-[20px] max-w-[56ch] text-smoke" size="intro">
-          {catalogIntro.body}
-        </Text>
-        {catalogIntro.verification === "unverified" ? (
-          <Meta className="mt-[16px] block text-smoke" size="xs">
-            Shipping and delivery terms are placeholder copy pending confirmation
-          </Meta>
-        ) : null}
+        <Reveal onMount variant="rise">
+          <Eyebrow tone="dark">{catalogIntro.eyebrow}</Eyebrow>
+          <Heading as="h1" className="mt-[14px]" size="pageSm">
+            {catalogIntro.title}
+          </Heading>
+        </Reveal>
+        <Reveal delay={0.1} onMount>
+          <Text className="mt-[20px] max-w-[56ch] text-smoke" size="intro">
+            {catalogIntro.body}
+          </Text>
+          {catalogIntro.verification === "unverified" ? (
+            <Meta className="mt-[16px] block text-smoke" size="xs">
+              Shipping and delivery terms are placeholder copy pending confirmation
+            </Meta>
+          ) : null}
+        </Reveal>
       </Section>
 
       <Section
@@ -44,11 +50,15 @@ export default async function AlbumsPage() {
         spacing="none"
         tone="sleeve"
       >
-        <div className="grid grid-cols-1 gap-[34px] md:grid-cols-2 lg:grid-cols-3 lg:gap-y-[52px] lg:gap-x-[34px]">
+        {/* `h-full` on each item keeps the card stretched to the row height,
+            which is what the card's `mt-auto` price row aligns against. */}
+        <Stagger className="grid grid-cols-1 gap-[34px] md:grid-cols-2 lg:grid-cols-3 lg:gap-y-[52px] lg:gap-x-[34px]">
           {albums.map((album) => (
-            <AlbumCard album={album} key={album.id} />
+            <StaggerItem className="h-full" key={album.id}>
+              <AlbumCard album={album} />
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Section>
     </>
   );

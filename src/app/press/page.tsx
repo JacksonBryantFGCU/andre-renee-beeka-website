@@ -7,6 +7,8 @@ import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { getPressEntries } from "@/content";
 import { pressIntro } from "@/data/press";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,13 +37,17 @@ export default async function PressPage() {
   return (
     <>
       <Section spacing="sm" tone="black">
-        <Eyebrow tone="dark">{pressIntro.eyebrow}</Eyebrow>
-        <Heading as="h1" className="mt-[14px] max-w-[18ch]" size="pageSm">
-          {pressIntro.title}
-        </Heading>
-        <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
-          {pressIntro.body}
-        </Text>
+        <Reveal onMount variant="rise">
+          <Eyebrow tone="dark">{pressIntro.eyebrow}</Eyebrow>
+          <Heading as="h1" className="mt-[14px] max-w-[18ch]" size="pageSm">
+            {pressIntro.title}
+          </Heading>
+        </Reveal>
+        <Reveal delay={0.1} onMount>
+          <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
+            {pressIntro.body}
+          </Text>
+        </Reveal>
       </Section>
 
       <Section
@@ -56,11 +62,13 @@ export default async function PressPage() {
           </Meta>
         </div>
 
-        <div className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-y-[52px] lg:gap-x-[34px]">
+        <Stagger className="mt-[34px] grid grid-cols-1 gap-[24px] md:grid-cols-2 lg:grid-cols-3 lg:gap-y-[52px] lg:gap-x-[34px]">
           {pressItems.map((item) => (
-            <StoryCard item={item} key={item.id} />
+            <StaggerItem className="h-full" key={item.id}>
+              <StoryCard item={item} />
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Section>
     </>
   );

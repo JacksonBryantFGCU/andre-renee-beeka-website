@@ -6,6 +6,7 @@ import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import { getGalleryCollections } from "@/content";
 import { galleryIntro, galleryMeta } from "@/data/gallery";
+import { Reveal } from "@/motion/Reveal";
 import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,14 +32,20 @@ export default async function GalleryPage() {
 
   return (
     <div className="bg-amp-black text-cream">
+      {/* The intro reveals, but the category strip below it does not — it is
+          `position: sticky`, and a transformed ancestor would break that. */}
       <Container className="pt-[64px] pb-[40px]">
-        <Eyebrow tone="dark">{galleryIntro.eyebrow}</Eyebrow>
-        <Heading as="h1" className="mt-[14px]" size="page">
-          {galleryIntro.title}
-        </Heading>
-        <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
-          {galleryIntro.body}
-        </Text>
+        <Reveal onMount variant="rise">
+          <Eyebrow tone="dark">{galleryIntro.eyebrow}</Eyebrow>
+          <Heading as="h1" className="mt-[14px]" size="page">
+            {galleryIntro.title}
+          </Heading>
+        </Reveal>
+        <Reveal delay={0.1} onMount>
+          <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
+            {galleryIntro.body}
+          </Text>
+        </Reveal>
       </Container>
 
       <GalleryBrowser collections={collections} />

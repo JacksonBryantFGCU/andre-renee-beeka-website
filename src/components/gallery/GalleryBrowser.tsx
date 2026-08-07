@@ -1,11 +1,14 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useCallback, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { GalleryCollection } from "@/data/types";
 import { Container } from "@/components/layout/Container";
 import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { galleryIntro } from "@/data/gallery";
+import { stagger } from "@/motion/config";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { GalleryLightbox } from "./GalleryLightbox";
 
 const tab =
@@ -97,22 +100,38 @@ export function GalleryBrowser({
       <Container className="pt-[44px] pb-[96px]">
         <h2 className="sr-only">{collection.name}</h2>
         {/* Editorial grid: three columns, mixed 4:5 and 16:9 frames, with the
-            wide frames spanning two columns. Not an even card grid. */}
-        <div className="grid grid-cols-1 gap-[16px] md:grid-cols-2 lg:grid-cols-3">
+            wide frames spanning two columns. Not an even card grid.
+
+            Keyed by collection so switching category replays the stagger —
+            the grid is a different set of photographs, not a reordering, and
+            it should read that way. */}
+        <Stagger
+          className="grid grid-cols-1 gap-[16px] md:grid-cols-2 lg:grid-cols-3"
+          key={collection.id}
+          step={stagger.tight}
+        >
           {images.map((image, index) => (
-            <figure
+            <StaggerItem
+              as="figure"
               className={cn("m-0", image.wide && "md:col-span-2")}
               key={image.id}
+              variant="scaleIn"
             >
+              {/* The clip is on the button so the frame can scale past a fixed
+                  edge without the tile itself changing size — no layout shift
+                  as the grid is scanned. */}
               <button
-                className="block w-full cursor-zoom-in border-0 bg-transparent p-0"
+                className="group block w-full cursor-zoom-in overflow-hidden border-0 bg-transparent p-0"
                 onClick={(event) => {
                   originRef.current = event.currentTarget;
                   setOpenIndex(index);
                 }}
                 type="button"
               >
-                <PlaceholderMedia media={image.media} />
+                <PlaceholderMedia
+                  className="transition-transform duration-[350ms] ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03] motion-reduce:transform-none"
+                  media={image.media}
+                />
                 <span className="sr-only">
                   View{" "}
                   {image.media.kind === "placeholder"
@@ -125,20 +144,25 @@ export function GalleryBrowser({
                 {image.media.caption}
                 {image.media.credit ? ` · ${image.media.credit}` : null}
               </figcaption>
-            </figure>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Container>
 
-      {openIndex === null ? null : (
-        <GalleryLightbox
-          images={images}
-          index={openIndex}
-          onClose={close}
-          onNext={next}
-          onPrevious={previous}
-        />
-      )}
+      {/* The viewer's enter and exit animate; every one of its accessibility
+          behaviours still keys off `openIndex` and runs the instant it
+          changes. See GalleryLightbox for how the exit window is made safe. */}
+      <AnimatePresence>
+        {openIndex === null ? null : (
+          <GalleryLightbox
+            images={images}
+            index={openIndex}
+            onClose={close}
+            onNext={next}
+            onPrevious={previous}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { SeekSlider } from "@/components/media/SeekSlider";
 import { formatTime, previewButtonLabel } from "@/components/media/preview-labels";
 import { useAudioPreview } from "@/components/media/useAudioPreview";
 import type { Track } from "@/data/types";
+import { FadeIn } from "@/motion/FadeIn";
 
 /**
  * Album track listing on Amplifier Black.
@@ -40,7 +41,15 @@ export function TrackList({
 
           return (
             <li
-              className="border-b border-cream/14 py-[13px]"
+              className={cn(
+                // The active row is tinted rather than outlined or indented,
+                // so the indicator costs no layout and cannot shift the list
+                // while a preview is being chosen. It is never the only cue:
+                // the play control's accessible name already says which track
+                // is playing.
+                "border-b border-cream/14 px-[6px] py-[13px] transition-colors duration-200",
+                rowPlaying ? "bg-signal-teal/[0.07]" : "bg-transparent",
+              )}
               key={track.id}
             >
               <div className="flex items-center gap-[16px]">
@@ -71,7 +80,7 @@ export function TrackList({
                 <div className="flex min-w-0 flex-1 flex-col gap-[2px] md:flex-row md:items-center md:gap-[16px]">
                   <span
                     className={cn(
-                      "min-w-0 flex-1 text-[18px]",
+                      "min-w-0 flex-1 text-[18px] transition-colors duration-200",
                       rowPlaying ? "text-cream" : "text-cream/90",
                     )}
                   >
@@ -113,13 +122,15 @@ export function TrackList({
       </ol>
 
       {anyPlayable && player.statusMessage ? (
-        <p
-          aria-live="polite"
-          className="mt-[14px] font-meta text-[16px] tracking-[0.1em] text-signal-teal uppercase"
-          role="status"
-        >
-          {player.statusMessage}
-        </p>
+        <FadeIn>
+          <p
+            aria-live="polite"
+            className="mt-[14px] font-meta text-[16px] tracking-[0.1em] text-signal-teal uppercase"
+            role="status"
+          >
+            {player.statusMessage}
+          </p>
+        </FadeIn>
       ) : null}
     </div>
   );

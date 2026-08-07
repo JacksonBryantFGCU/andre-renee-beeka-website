@@ -17,6 +17,7 @@ import {
 } from "@/contact/form-state";
 import { CONTACT_INQUIRY_TYPES, DEFAULT_CONTACT_INQUIRY_TYPE } from "@/contact/inquiry-types";
 import { contactFormContent } from "@/data/contact";
+import { FadeIn } from "@/motion/FadeIn";
 
 const field =
   "w-full border border-sand bg-sleeve px-[14px] text-[17px] text-ink " +
@@ -338,9 +339,11 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
               : contactFormContent.labels.submit}
           </Button>
           {submitting ? (
-            <Meta className="text-graphite" size="sm" tracking="tight">
-              {contactFormContent.status.submitting}
-            </Meta>
+            <FadeIn travel={0}>
+              <Meta className="text-graphite" size="sm" tracking="tight">
+                {contactFormContent.status.submitting}
+              </Meta>
+            </FadeIn>
           ) : null}
         </div>
 
@@ -349,20 +352,26 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
           natural pause rather than interrupting, and `tabIndex={-1}` so focus
           can be placed on the result once the request has settled.
         */}
+        {/*
+          The animation goes INSIDE this element, never around it. This div is
+          the live region and the focus target the submit handler moves to, so
+          it must exist, keep its identity, and stay focusable across every
+          state change — only the outcome panels within it animate.
+        */}
         <div aria-live="polite" ref={resultRef} role="status" tabIndex={-1}>
           {state.phase === "success" ? (
-            <div className="border border-sand bg-sleeve px-[20px] py-[18px]">
+            <FadeIn className="border border-sand bg-sleeve px-[20px] py-[18px]">
               <Heading as="p" size="item">
                 {contactFormContent.status.successHeading}
               </Heading>
               <Text className="mt-[8px] text-ink-soft" size="sm">
                 {contactFormContent.status.successBody}
               </Text>
-            </div>
+            </FadeIn>
           ) : null}
 
           {state.phase === "error" ? (
-            <div className="border-l-[3px] border-denim-deep bg-sleeve px-[20px] py-[18px]">
+            <FadeIn className="border-l-[3px] border-denim-deep bg-sleeve px-[20px] py-[18px]">
               <Heading as="p" size="item">
                 {contactFormContent.status.errorHeading}
               </Heading>
@@ -382,7 +391,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
                   directly instead.
                 </Text>
               ) : null}
-            </div>
+            </FadeIn>
           ) : null}
         </div>
       </form>

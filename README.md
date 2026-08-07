@@ -87,6 +87,142 @@ accident:
 --breakpoint-lg: 1000px;
 ```
 
+## Motion
+
+The approved v3 design contains no animation. Everything below was added on
+top of it and has to earn its place: motion here is editorial punctuation —
+elegant, warm, restrained — not decoration. Nothing animates that would
+otherwise be instant, and no animation ever stands between a visitor and
+content, a control, a Checkout, a download, or audio playback.
+
+### Library
+
+[Motion for React](https://motion.dev) (`motion`, imported from
+`motion/react`). It is the only animation dependency, and a test enforces
+that: no GSAP, no Lenis, no locomotive-scroll, no Three.js, no Lottie, no
+scroll-jacking, no custom cursor. Short hover/focus/press effects stay as CSS
+transitions, because a JavaScript animation buys nothing for a two-state
+colour or transform change.
+
+### Architecture
+
+Everything lives in `src/motion/`:
+
+| File | Role |
+| --- | --- |
+| `config.ts` | Timing, easing, distance, and stagger tokens. Pure data, no imports. |
+| `variants.ts` | Reveal variants as delay-taking factories. Pure data. |
+| `MotionProvider.tsx` | The one `LazyMotion` + `MotionConfig` boundary, mounted in the root layout. |
+| `Reveal.tsx` | Reveals children once, on mount or on viewport entry. |
+| `Stagger.tsx` | `Stagger` container + `StaggerItem`, for grids and lists. |
+| `FadeIn.tsx` | Entrance for state-driven content (status messages, mode switches). |
+| `Parallax.tsx` | Bounded scroll-linked depth. Home hero only. |
+| `TimelineRail.tsx` | Scroll-linked progress rule. Archive list only. |
+
+`config.ts` and `variants.ts` are pure and unit-tested directly. The rest are
+thin Client Components.
+
+**The server-first architecture is intact.** Every page and the root layout
+are still Server Components. Motion is introduced by wrapping *content* in a
+small client wrapper, which receives already-server-rendered children as
+props — so `Hero`, `AlbumCard`, `StoryCard` and the rest never became client
+code. The only components converted for this phase were `NavLink` (needs
+`usePathname` for `aria-current`) and the already-client `MobileMenu`,
+`GalleryBrowser`, `GalleryLightbox`, `PurchasePanel`, `TrackSelector`,
+`TrackList`, and `ContactForm`.
+
+### Tokens
+
+Reach for these rather than inventing a number:
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `duration.micro` | 180ms | hover, press, icon |
+| `duration.ui` | 260ms | status message, mode switch, menu item |
+| `duration.section` | 550ms | section reveal |
+| `duration.hero` | 750ms | hero entrance |
+| `distance.reveal` | 20px | standard vertical reveal |
+| `distance.revealSm` | 12px | dense/repeated items |
+| `distance.parallax` | 28px | maximum scroll-linked travel |
+| `stagger.tight/base/loose` | 50/70/90ms | steps between siblings |
+| card lift | 3px | `AlbumCard` hover/focus |
+| image hover scale | 1.02–1.03 | artwork, press, gallery |
+
+One easing curve for entrances (`ease.standard`) and one for exits
+(`ease.exit`). No springs except the heavily-damped one smoothing the archive
+rail — bounce reads as playful, not cinematic.
+
+### Reduced motion
+
+Mandatory and layered:
+
+1. `MotionConfig reducedMotion="user"` in `MotionProvider` — the global backstop.
+2. Every wrapper calls `useReducedMotion()` and, when set, renders a **plain
+   element with no Motion attached**. Content is final on first paint — not
+   merely transform-free.
+3. The pre-existing CSS kill switch in `globals.css` collapses every CSS
+   transition, and `motion-reduce:transform-none` guards the hover transforms.
+
+With reduced motion on: no parallax, no timeline fill, no reveals, no
+staggers, no hover/press movement. The mobile menu, gallery lightbox, purchase
+UI, audio, and contact form are all fully functional and identical.
+
+### Content is never hidden behind an animation
+
+A reveal starts at `opacity: 0`, so with scripting off it would never appear.
+The root layout ships a `<noscript>` rule forcing every `[data-reveal]`
+element to its final state, and a test asserts both the rule and that every
+wrapper which starts hidden carries the attribute.
+
+### Scroll animation limits
+
+Scroll-linked motion is used in exactly two places — the home hero's depth
+drift and the archive timeline rail — and a test asserts that `useScroll` is
+imported nowhere else. Native scrolling is untouched: no wheel, touchmove, or
+scroll listeners, no smooth-scroll library, no `scrollIntoView`, no
+`scroll-behavior: smooth`, no scroll-position overrides.
+
+### Performance rules
+
+- Animate `opacity` and transforms only. A test forbids width, height, top,
+  left, margin, padding, box-shadow, and filter in every variant.
+- Reveals run **once** (`viewport.once`), never replaying on re-entry.
+- No continuous or idle animation anywhere, so nothing runs off-screen.
+- `priority` images and H1s use the transform-only `rise` variant, because an
+  element that fades in cannot be the LCP until the fade finishes.
+- The home hero image has **no** entrance animation at all.
+
+### Layout caveat — read before adding a reveal
+
+A transform makes an element the containing block for `position: fixed` and
+**breaks `position: sticky` on its descendants.** Never wrap:
+
+- the sticky site header
+- the gallery's sticky category strip
+- the album page's sticky artwork column
+- anything that renders a modal
+
+Reveal the content *inside* them instead. The album page and the gallery page
+both do this, with a comment saying why.
+
+### Adding a new animated component
+
+1. Pick an existing variant from `variants.ts`. Add one only if nothing fits,
+   and keep it opacity/transform-only with a fully-visible `visible` state.
+2. Wrap the content in `Reveal`, or replace the group's existing wrapper
+   element with `Stagger` + `StaggerItem` (pass `as` to keep the semantics —
+   a list stays an `<ol>`).
+3. Use `FadeIn` for content that appears in response to a user action.
+4. Never wrap a live region, a focus target, a price, or a sticky element.
+5. Use `m.*`, never `motion.*` — `LazyMotion` runs in `strict` mode and a
+   full `motion` component will throw.
+6. Run `pnpm test`; the guards in `src/motion/__tests__/` will catch most
+   mistakes.
+
+### Manual motion QA
+
+See the checklist in **Manual motion QA matrix** below.
+
 ## Local development
 
 ```bash
@@ -3422,3 +3558,145 @@ shipping/returns pages (the footer currently renders these as inert labels).
   without them `/studio` fails while the rest of the site is unaffected.
 - `pnpm sanity:seed` requires `npx sanity login` once per machine before it
   can authenticate, even in dry-run mode's write path (`-- --yes`).
+
+## Manual motion QA matrix
+
+Run through this whenever the motion system changes. It has **not** been
+executed for the phase that introduced it — see the completion note at the
+end of this section.
+
+### Routes
+
+`/` · `/about` · `/albums` · `/albums/the-long-room` · `/across-the-years` ·
+`/gallery` · `/press` · `/contact`
+
+### Widths
+
+320px · 375px · 760px · 1000px · desktop
+
+### 1. Navigation
+
+- [ ] Desktop nav link hover fades colour and grows the underline from the left.
+- [ ] The current section's link shows a solid underline **and** `aria-current="page"` (check in dev tools).
+- [ ] Tabbing to a nav link shows the focus ring and the underline.
+- [ ] Below 1000px: menu opens with a short fade, items cascade in.
+- [ ] Menu closes on the ✕, on Escape, and on choosing a destination.
+- [ ] Focus enters the panel on open and returns to the ≡ trigger on close.
+- [ ] Tab cycles inside the open panel and never escapes it.
+- [ ] Immediately after closing, Tab does **not** land inside the disappearing panel.
+- [ ] Page behind the open menu does not scroll.
+
+### 2. Home hero
+
+- [ ] Eyebrow and headline slide up without fading (they must never look faint).
+- [ ] Lede, CTAs, and stats fade up just behind them; whole sequence under ~1s.
+- [ ] Hero image is painted immediately, with no fade.
+- [ ] Both CTAs are clickable from the first frame.
+- [ ] Scrolling drifts the hero image slightly; the caption bar stays put and is never clipped.
+- [ ] No horizontal scrollbar appears at any width.
+
+### 3. Section reveals
+
+- [ ] Each section's heading and cards reveal as they enter the viewport.
+- [ ] Scrolling back up and down again does **not** replay any reveal.
+- [ ] Scrolling fast to the footer leaves nothing invisible.
+- [ ] Reveal wrappers cause no layout shift (watch a long page while it loads).
+
+### 4. Albums
+
+- [ ] `/albums` cards stagger in on entry.
+- [ ] Hovering a card lifts it ~3px and scales the artwork slightly.
+- [ ] Tabbing to a card's link produces the same lift and scale.
+- [ ] Price rows stay aligned across a row of cards with different description lengths.
+
+### 5. Album detail
+
+- [ ] Artwork, title, description, and purchase panel enter in sequence.
+- [ ] Artwork column still sticks while scrolling from 1000px up.
+- [ ] Switching Buy Full Album ⇄ Select Individual Tracks fades the new panel in.
+- [ ] The price never animates, blurs, or is mid-transition when read.
+- [ ] Selecting tracks updates count and total immediately.
+- [ ] "Buy Album" / "Buy track" reach Stripe test Checkout with no added delay.
+- [ ] Returning from a cancelled Checkout fades the notice in, in the right mode.
+
+### 6. Audio
+
+- [ ] Play starts immediately on click — no animation before sound.
+- [ ] The playing row is tinted; the tint fades in and shifts no layout.
+- [ ] Seek bar moves with real playback only, and never overshoots or eases.
+- [ ] Nothing pulses, bounces, or animates continuously while audio plays.
+- [ ] Status messages fade in without displacing the list.
+
+### 7. Across the Years
+
+- [ ] Archive rows stagger in.
+- [ ] The teal rail fills smoothly as the list is scrolled, and never overshoots.
+- [ ] The rail is decorative only — no era or name depends on it.
+- [ ] Road-case frames stagger in.
+
+### 8. Gallery
+
+- [ ] Grid images stagger in; switching category replays the stagger.
+- [ ] Hovering/focusing a tile scales the image inside a fixed frame — the tile does not resize.
+- [ ] Lightbox fades in; arrows crossfade to the next photograph with its caption.
+- [ ] Escape closes; ← / → move and wrap at both ends.
+- [ ] Focus is trapped while open and returns to the opening tile on close.
+- [ ] Arrow keys pressed right after closing do nothing.
+
+### 9. Press / Contact / Footer
+
+- [ ] Press cards stagger; the ↗ arrow leans on hover and on focus.
+- [ ] Contact form reveals as one block; every field is usable immediately.
+- [ ] Submitting shows the pending state with no animation delay.
+- [ ] Success and error panels fade in; focus still moves to the result.
+- [ ] Validation errors still focus the summary, and the summary links still jump to fields.
+- [ ] Footer reveals once and never animates again.
+
+### 10. Reduced motion
+
+Enable OS/browser reduced motion, then repeat routes 1–9 and confirm:
+
+- [ ] Hero parallax is gone; the image is completely static while scrolling.
+- [ ] The archive rail is a static full-height rule.
+- [ ] No reveals, staggers, entrances, or exits anywhere.
+- [ ] No hover lift, card scale, arrow lean, or button press movement.
+- [ ] **All content is visible immediately on every route.**
+- [ ] Mobile menu opens/closes and keeps its focus trap.
+- [ ] Lightbox opens/closes, and arrows and Escape work.
+- [ ] Purchase UI, audio, and the contact form behave identically.
+
+### 11. No-JavaScript
+
+- [ ] With scripting disabled, every route renders all of its content — no blank or faded sections.
+
+### 12. Performance
+
+- [ ] No flash of invisible content on any route.
+- [ ] No layout shift attributable to a reveal wrapper.
+- [ ] No stutter while scrolling long pages (Gallery, Across the Years).
+- [ ] No delayed or swallowed clicks anywhere.
+- [ ] Scrolling feels native — no easing, snapping, or hijacking.
+- [ ] Checkout, download, and audio start with no animation in the way.
+
+### Status
+
+**Not yet performed.** The motion phase was verified by `pnpm lint`,
+`pnpm exec tsc --noEmit`, `pnpm build`, `pnpm test`, and the full diagnostic
+and preflight suite, plus automated guards in `src/motion/__tests__/`. This
+matrix is browser QA and still needs a human at a real device.
+
+## Deferred: analytics (next phase)
+
+No analytics, tracking script, cookie, or consent UI exists in this codebase,
+and none was added in the motion phase. This is deliberate.
+
+The next planned phase is privacy-conscious, free analytics. The current
+preferred candidate is **Cloudflare Web Analytics**:
+
+- free
+- privacy-first — no cookies, no cross-site tracking, no consent banner needed
+- fits the existing Cloudflare ecosystem (R2 already hosts paid audio)
+- gives useful page, referrer, and Core Web Vitals visibility
+
+Google Analytics is explicitly not the plan. Nothing about analytics should
+be implemented until that phase is opened.

@@ -14,6 +14,9 @@ import {
   musicWithPurpose,
   supportTiles as placeholderSupportTiles,
 } from "@/data/contact";
+import { stagger } from "@/motion/config";
+import { Reveal } from "@/motion/Reveal";
+import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,9 +63,11 @@ export default async function ContactPage() {
   return (
     <>
       <Section spacing="sm" tone="black">
-        <Heading as="h1" size="pageSm">
-          {contactIntro.title}
-        </Heading>
+        <Reveal onMount variant="rise">
+          <Heading as="h1" size="pageSm">
+            {contactIntro.title}
+          </Heading>
+        </Reveal>
         <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
           {contactIntro.body}
         </Text>
@@ -80,9 +85,15 @@ export default async function ContactPage() {
         <h2 className="sr-only">Ways to support the music</h2>
         {/* Hairline grid: 1px Border Sand dividers showing through the gaps.
             No rounded corners and no shadows anywhere in this design. */}
-        <div className="grid grid-cols-1 gap-px border border-sand bg-sand md:grid-cols-2 lg:grid-cols-3">
+        {/* The hairline grid draws its 1px dividers with the container's own
+            background showing through the gaps, so the tiles must not move
+            relative to one another — they fade only, with no travel. */}
+        <Stagger
+          className="grid grid-cols-1 gap-px border border-sand bg-sand md:grid-cols-2 lg:grid-cols-3"
+          step={stagger.tight}
+        >
           {supportTiles.map((tile) => (
-            <div className="bg-sleeve p-[32px]" key={tile.id}>
+            <StaggerItem className="bg-sleeve p-[32px]" key={tile.id} variant="fade">
               <Heading as="h3" className="mb-[12px]" size="tile">
                 {tile.title}
               </Heading>
@@ -130,9 +141,9 @@ export default async function ContactPage() {
                   {tile.status}
                 </Meta>
               ) : null}
-            </div>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </Section>
 
       <Section
@@ -140,7 +151,7 @@ export default async function ContactPage() {
         spacing="md"
         tone="blue"
       >
-        <div>
+        <Reveal>
           <Eyebrow tone="dark">{musicWithPurpose.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[14px]" size="sectionSm">
             {musicWithPurpose.title}
@@ -148,11 +159,11 @@ export default async function ContactPage() {
           <Text className="mt-[20px] max-w-[48ch] text-cream-dim" size="base">
             {musicWithPurpose.body}
           </Text>
-        </div>
+        </Reveal>
 
-        <div className="grid gap-[18px]">
+        <Stagger className="grid gap-[18px]">
           {donationCommitments.map((commitment) => (
-            <div
+            <StaggerItem
               className="border-t-2 border-signal-teal bg-amp-black p-[26px]"
               key={commitment.id}
             >
@@ -164,12 +175,14 @@ export default async function ContactPage() {
                 <em>{commitment.releaseTitle}</em>, {commitment.period}.{" "}
                 {commitment.basis} {commitment.taxStatement}
               </Text>
-            </div>
+            </StaggerItem>
           ))}
-          <Meta className="block text-smoke" size="sm">
-            {musicWithPurpose.note}
-          </Meta>
-        </div>
+          <StaggerItem>
+            <Meta className="block text-smoke" size="sm">
+              {musicWithPurpose.note}
+            </Meta>
+          </StaggerItem>
+        </Stagger>
       </Section>
 
       <Section
@@ -177,7 +190,7 @@ export default async function ContactPage() {
         spacing="md"
         tone="sleeve"
       >
-        <div>
+        <Reveal>
           <Heading as="h2" size="sectionSm">
             {contactFormContent.heading}
           </Heading>
@@ -187,9 +200,14 @@ export default async function ContactPage() {
           <Meta className="mt-[18px] block text-graphite" size="sm">
             {contactFormContent.privacyNote}
           </Meta>
-        </div>
+        </Reveal>
 
-        <ContactForm fallbackEmail={contactEmail} />
+        {/* The form reveals as a single block. Nothing inside it is animated:
+            fields, the error summary, and the outcome region must be present
+            and focusable the moment they exist. */}
+        <Reveal delay={0.08}>
+          <ContactForm fallbackEmail={contactEmail} />
+        </Reveal>
       </Section>
     </>
   );

@@ -5,6 +5,7 @@ import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import { listenContent } from "@/data/home";
 import type { Album } from "@/data/types";
+import { Reveal } from "@/motion/Reveal";
 
 /**
  * Home-page album preview panel.
@@ -20,7 +21,7 @@ export function AudioPreviews({ album }: { album: Album }) {
   return (
     <Section spacing="lg" tone="black">
       <div className="grid grid-cols-1 items-center gap-[32px] lg:grid-cols-[0.85fr_1.15fr] lg:gap-[64px]">
-        <div>
+        <Reveal>
           <Eyebrow tone="dark">{listenContent.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[14px]" size="sectionMd">
             {listenContent.title}
@@ -28,13 +29,18 @@ export function AudioPreviews({ album }: { album: Album }) {
           <Text className="mt-[20px] max-w-[44ch] text-smoke" size="base">
             {listenContent.note}
           </Text>
-        </div>
+        </Reveal>
 
-        <AudioPlayer
-          albumTitle={album.title}
-          featuredTrackId={album.featuredPreviewTrackId}
-          tracks={previewTracks}
-        />
+        {/* The panel is revealed as one block. Its transport, seek bar, and
+            track rows are never animated — playback feedback has to be
+            instant and literal. */}
+        <Reveal delay={0.1} variant="fade">
+          <AudioPlayer
+            albumTitle={album.title}
+            featuredTrackId={album.featuredPreviewTrackId}
+            tracks={previewTracks}
+          />
+        </Reveal>
       </div>
     </Section>
   );
