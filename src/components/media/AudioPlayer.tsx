@@ -20,15 +20,18 @@ import { useAudioPreview } from "./useAudioPreview";
 export function AudioPlayer({
   tracks,
   albumTitle,
+  albumSlug,
   featuredTrackId,
   className,
 }: {
   tracks: Track[];
   albumTitle: string;
+  /** Passed through for preview analytics only; playback ignores it. */
+  albumSlug?: string;
   featuredTrackId?: string;
   className?: string;
 }) {
-  const player = useAudioPreview(tracks, { initialTrackId: featuredTrackId });
+  const player = useAudioPreview(tracks, { albumSlug, initialTrackId: featuredTrackId });
   const { current, previewUrl, isPlaying, hasError } = player;
 
   if (!current) return null;

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Archivo, Barlow_Condensed, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import { AnalyticsProviders } from "@/analytics/AnalyticsProviders";
+import { readAnalyticsConfig } from "@/analytics/config";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SkipLink } from "@/components/layout/SkipLink";
@@ -101,6 +103,13 @@ export default async function RootLayout({
             left out of these nodes. */}
         <JsonLdScript data={buildWebSiteJsonLd(seo)} />
         <JsonLdScript data={buildMusicGroupJsonLd(seo)} />
+        {/* The site's single analytics boundary — a sibling of MotionProvider,
+            never inside it. Every provider is off unless a deployment
+            explicitly enables it, so this renders nothing at all by default.
+            The environment is read here, in a Server Component, and passed
+            down as an already-resolved public object: no Client Component in
+            this repository reads process.env. */}
+        <AnalyticsProviders config={readAnalyticsConfig()} />
       </body>
     </html>
   );

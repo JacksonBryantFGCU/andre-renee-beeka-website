@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import type { Track } from "@/data/types";
 import { IDLE_SNAPSHOT, previewEngine, type PlayerStatus } from "./audio-engine";
 import { formatTime, previewStatusMessage } from "./preview-labels";
@@ -22,7 +23,18 @@ export { formatTime };
  * whose `previewUrl` is `null` is genuinely unavailable: callers disable or omit
  * its control rather than simulating playback.
  */
-export function useAudioPreview(tracks: Track[], options?: { initialTrackId?: string }) {
+export function useAudioPreview(
+  tracks: Track[],
+  options?: {
+    initialTrackId?: string;
+    /**
+     * The album these previews belong to. Supplied only so a successful
+     * playback start can be counted; playback itself does not use it, and
+     * omitting it simply means no event is recorded.
+     */
+    albumSlug?: string;
+  },
+) {
   const ownerId = useId();
   const snapshot = useSyncExternalStore(
     previewEngine.subscribe,
@@ -75,6 +87,29 @@ export function useAudioPreview(tracks: Track[], options?: { initialTrackId?: st
   // Leaving the page (or unmounting the player) stops playback and hands the
   // element back, so audio never continues after navigation.
   useEffect(() => () => previewEngine.release(ownerId), [ownerId]);
+
+  /**
+   * Records a preview that actually started.
+   *
+   * Driven by the engine reaching `"playing"`, which it only does on the
+   * element's own `play`/`playing` events — so a clip that fails to load, is
+   * blocked, or is merely selected for metadata never counts. Nothing about
+   * the playback architecture changes: this observes the same snapshot the UI
+   * already renders from.
+   *
+   * The ref makes it one event per track per preview session. Pausing and
+   * resuming the same clip does not count again, and neither does a `timeupdate`
+   * — the effect depends on the status and the track, not on progress.
+   * Choosing a different track, then returning, does count again.
+   */
+  const countedTrackId = useRef<string | null>(null);
+  const albumSlug = options?.albumSlug;
+  useEffect(() => {
+    if (!albumSlug || !isOwner || status !== "playing" || !currentId) return;
+    if (countedTrackId.current === currentId) return;
+    countedTrackId.current = currentId;
+    trackAnalyticsEvent("audio_preview_started", { albumSlug, trackId: currentId });
+  }, [albumSlug, isOwner, status, currentId]);
 
   const toggle = useCallback(() => {
     if (!current?.previewUrl) return;

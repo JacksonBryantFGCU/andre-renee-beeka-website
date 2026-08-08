@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import { Button } from "@/components/ui/Button";
 import { Meta } from "@/components/ui/Meta";
 import { cn } from "@/lib/cn";
@@ -69,6 +70,15 @@ export function TrackSelector({
   async function handleBuyTracks() {
     if (checkoutStatus === "pending" || selection.count === 0) return;
     setCheckoutStatus("pending");
+
+    // How many tracks, and from which album. Never which tracks: the selected
+    // IDs, their prices, the running total, and every Stripe identifier stay
+    // out of analytics entirely. Recorded on the intent, before the request,
+    // so a failed or abandoned Checkout still counts as an attempt.
+    trackAnalyticsEvent("track_checkout_started", {
+      albumSlug,
+      selectedTrackCount: selection.count,
+    });
 
     try {
       const response = await fetch("/api/checkout/tracks", {

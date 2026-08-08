@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
+import { readAnalyticsConfig } from "./src/analytics/config";
+import { analyticsCspHosts } from "./src/analytics/csp";
 
 const isProduction = process.env.NODE_ENV === "production";
+
+/**
+ * Which analytics providers this build enables. Read once, at config time,
+ * from the same resolver the application uses — so the CSP and the components
+ * can never disagree about which provider is on.
+ */
+const analyticsCsp = analyticsCspHosts(readAnalyticsConfig());
 
 /**
  * Content-Security-Policy for the public site.
@@ -64,6 +73,16 @@ const isProduction = process.env.NODE_ENV === "production";
  * Stripe and Resend need no allowances at all: Stripe is reached by
  * redirecting the whole page to Stripe-hosted Checkout, and Resend is only
  * ever called server-side.
+ *
+ * ## Analytics (Phase 13)
+ *
+ * Analytics hosts are appended **only for the providers a given build
+ * enables** — see `src/analytics/csp.ts`, which documents every host and why
+ * it is needed. With no analytics configured this policy is byte-for-byte what
+ * it was before that phase. Vercel's Web Analytics and Speed Insights add
+ * nothing here at all: both are served from, and report to, this origin.
+ * `/purchase` additionally receives a second, analytics-free policy that
+ * intersects with this one.
  */
 function buildContentSecurityPolicy(): string {
   const scriptSrc = ["'self'", "'unsafe-inline'"];
@@ -71,6 +90,13 @@ function buildContentSecurityPolicy(): string {
 
   const connectSrc = ["'self'", "https://cdn.sanity.io"];
   if (!isProduction) connectSrc.push("ws:");
+
+  // Analytics hosts are added only for the providers this build actually
+  // enables — see src/analytics/csp.ts for what each one is for and which
+  // advertising hosts are deliberately absent. Vercel's providers contribute
+  // nothing here: their scripts and beacons are same-origin.
+  scriptSrc.push(...analyticsCsp.scriptSrc);
+  connectSrc.push(...analyticsCsp.connectSrc);
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -80,7 +106,7 @@ function buildContentSecurityPolicy(): string {
     "form-action": ["'self'"],
     "script-src": scriptSrc,
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "https://cdn.sanity.io"],
+    "img-src": ["'self'", "data:", "https://cdn.sanity.io", ...analyticsCsp.imgSrc],
     "media-src": ["'self'", "https://cdn.sanity.io"],
     "font-src": ["'self'"],
     "connect-src": connectSrc,
@@ -94,6 +120,36 @@ function buildContentSecurityPolicy(): string {
   // Only meaningful over HTTPS, and would break a plain-http dev server.
   return isProduction ? `${policy}; upgrade-insecure-requests` : policy;
 }
+
+/**
+ * A second, analytics-free policy for `/purchase`.
+ *
+ * The browser enforces every Content-Security-Policy header it receives, so
+ * two policies on one response intersect: a host allowed by one but absent
+ * from the other is blocked. This uses that to make the analytics exclusion of
+ * `/purchase/**` structural rather than a matter of the client boundary
+ * behaving correctly — even if a bug mounted a provider on the Checkout return
+ * page, the browser would refuse to load its script or send its beacon, and
+ * the page's `?session_id=` could not leave the origin.
+ *
+ * Emitted only when a build actually enables an analytics provider; with none
+ * enabled it would restrict nothing that is not already restricted.
+ */
+const purchaseAnalyticsLockdown =
+  analyticsCsp.scriptSrc.length > 0 ||
+  analyticsCsp.connectSrc.length > 0 ||
+  analyticsCsp.imgSrc.length > 0
+    ? [
+        {
+          key: "Content-Security-Policy",
+          value: [
+            `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
+            `connect-src 'self' https://cdn.sanity.io${isProduction ? "" : " ws:"}`,
+            "img-src 'self' data: https://cdn.sanity.io",
+          ].join("; "),
+        },
+      ]
+    : [];
 
 /**
  * Headers applied site-wide, including `/studio` (none of these interfere
@@ -180,6 +236,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
+      // Analytics lockdown for every Checkout return path. See
+      // `purchaseAnalyticsLockdown` above — this intersects with the site-wide
+      // policy rather than replacing it, and is omitted entirely when no
+      // analytics provider is enabled for this build.
+      ...(purchaseAnalyticsLockdown.length > 0
+        ? [{ source: "/purchase/:path*", headers: purchaseAnalyticsLockdown }]
+        : []),
     ];
   },
 };

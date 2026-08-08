@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { Meta } from "@/components/ui/Meta";
@@ -80,6 +81,13 @@ export function PurchasePanel({
   async function handleBuyDigital() {
     if (checkoutStatus === "pending" || !selected) return;
     setCheckoutStatus("pending");
+
+    // The visitor deliberately started a full-album Checkout. Recorded here —
+    // once, on the intent — rather than after the redirect, where a back
+    // navigation and a retry would both count again. The album slug is the
+    // whole payload: no format, no price, no Stripe identifier, no total. This
+    // cannot throw and cannot delay the request below.
+    trackAnalyticsEvent("album_checkout_started", { albumSlug: album.slug });
 
     try {
       const response = await fetch("/api/checkout", {

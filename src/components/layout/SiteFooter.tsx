@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AnalyticsPreferencesButton } from "@/analytics/AnalyticsPreferencesButton";
 import { cn } from "@/lib/cn";
 import {
   footerDetailNav,
@@ -107,9 +108,15 @@ export function SiteFooter({
       </Container>
 
       <Container className="pb-[40px]">
-        <p className="m-0 border-t border-hairline pt-[20px] text-[16px] leading-[1.7] text-smoke">
-          {settings.legalNotice} {settings.copyright}
-        </p>
+        {/* The legal line, plus the one control that reopens the analytics
+            preference. Styled as part of the same sentence-level text rather
+            than as an action, so the footer's layout is unchanged. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-[20px] gap-y-[8px] border-t border-hairline pt-[20px]">
+          <p className="m-0 text-[16px] leading-[1.7] text-smoke">
+            {settings.legalNotice} {settings.copyright}
+          </p>
+          <AnalyticsPreferencesButton className="cursor-pointer border-0 bg-transparent p-0 text-[16px] text-smoke underline underline-offset-[3px] hover:text-signal-teal" />
+        </div>
       </Container>
     </Tag>
   );

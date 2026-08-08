@@ -1,6 +1,7 @@
 import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_MIN_LENGTH,
+  MIN_FORM_COMPLETION_MS,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
 } from "./contact-request";
@@ -128,4 +129,41 @@ export function mapSubmissionResponse(status: number, payload: unknown): Contact
 /** Whether the entered values should be kept so the visitor can retry. */
 export function shouldRetainValues(outcome: ContactSubmissionOutcome): boolean {
   return outcome.status !== "success";
+}
+
+/**
+ * Whether a successful submission should be counted as a real contact
+ * conversion by analytics.
+ *
+ * `POST /api/contact` answers `200 {ok:true}` to a honeypot hit and to an
+ * implausibly fast submission, deliberately: telling a bot which control
+ * caught it is free tuning information for whoever wrote it. That response is
+ * indistinguishable from a real delivery, so the browser cannot learn the
+ * difference from the server — and must not be given a way to, because any
+ * difference the browser can observe is one the bot can observe too.
+ *
+ * The answer is to apply the *same two rules* locally, against values the
+ * browser already has. A real visitor never trips either. A bot gets the exact
+ * same 200 and the exact same UI, and is simply not counted.
+ *
+ * This changes no contact semantics: it decides only whether an analytics
+ * event is emitted, and it runs after the request has already completed.
+ */
+export function isCountableContactConversion(input: {
+  /** The honeypot field's submitted value. Non-empty means a bot filled it in. */
+  companyWebsite: string;
+  /** When the form became interactive, or `null` when that was never recorded. */
+  formStartedAt: number | null;
+  now?: number;
+}): boolean {
+  if (input.companyWebsite.trim().length > 0) return false;
+
+  if (input.formStartedAt !== null) {
+    const elapsed = (input.now ?? Date.now()) - input.formStartedAt;
+    // A negative elapsed time means a clock adjustment, not a bot — matching
+    // `isSubmittedTooQuickly`, which also declines to judge that case.
+    if (elapsed >= 0 && elapsed < MIN_FORM_COMPLETION_MS) return false;
+  }
+
+  return true;
 }

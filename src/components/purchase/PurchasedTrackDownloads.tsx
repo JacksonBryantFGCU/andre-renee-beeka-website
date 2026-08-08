@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import { Button } from "@/components/ui/Button";
 
 /**
@@ -48,6 +49,16 @@ export function PurchasedTrackDownloads({
   async function handleDownload(track: PurchasedTrackView) {
     if (statuses[track.trackId] === "pending") return; // duplicate click
     setStatus(track.trackId, "pending");
+
+    // `purchaseType` only. The track ID is deliberately left out — it is not
+    // needed to answer "are paid downloads being requested", and this page is
+    // one customer's purchase, so per-track detail here is closer to a
+    // transaction record than to aggregate analytics.
+    //
+    // Like the album download above, this does not currently reach a provider:
+    // `/purchase/**` is excluded from analytics because its URL carries a
+    // Stripe Session ID. See `DownloadAction` and `src/analytics/routes.ts`.
+    trackAnalyticsEvent("paid_download_requested", { purchaseType: "track" });
 
     try {
       const response = await fetch("/api/download/track", {
