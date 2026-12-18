@@ -1,16 +1,33 @@
 import type { StructureResolver } from 'sanity/structure'
+import { PAGE_TYPES } from './schemaTypes/pages'
 
 /**
  * Document types with a fixed, singleton document ID. Excluded from the
  * generic document-type list below so Studio cannot create duplicates.
  */
-const SINGLETON_TYPES = new Set(['siteSettings'])
+export const SINGLETON_TYPES = new Set(['siteSettings', ...PAGE_TYPES.map((t) => t.name)])
 
 // https://www.sanity.io/docs/structure-builder-cheat-sheet
 export const structure: StructureResolver = (S) =>
   S.list()
     .title('Content')
     .items([
+      // Every page's own text and photos — one fixed document per page.
+      S.listItem()
+        .title('Pages')
+        .child(
+          S.list()
+            .title('Pages')
+            .items(
+              PAGE_TYPES.map((type) =>
+                S.listItem()
+                  .title(type.title ?? type.name)
+                  .id(type.name)
+                  .child(S.document().schemaType(type.name).documentId(type.name).title(type.title ?? type.name)),
+              ),
+            ),
+        ),
+
       S.listItem()
         .title('Site Settings')
         .child(

@@ -70,7 +70,7 @@ export const track = defineType({
       type: "string",
       group: "details",
       description:
-        "Stable machine identifier, e.g. \"t01\" or \"first-track\". This is the track's permanent identity: it links the album's featured preview, and — once individual sales are configured below — it is what a purchase is recorded against. Changing it breaks those links; reordering, retitling, or replacing the preview does not. Must be unique within the album.",
+        "A short code for this song, e.g. \"t01\" for track 1 — lowercase letters, numbers and hyphens only. Each song on the album needs a different one. Set it once and leave it: purchases and the home page player are linked to it. (Changing the title or order later is fine.)",
       validation: (rule) =>
         rule
           .required()

@@ -20,7 +20,14 @@ import type { Album } from "@/data/types";
  * of it is the only indicator of anything: the card's link text and price are
  * always present, and `motion-reduce` drops the transforms.
  */
-export function AlbumCard({ album }: { album: Album }) {
+export function AlbumCard({
+  album,
+  viewLabel = "View Album",
+}: {
+  album: Album;
+  /** Editable in Studio → Pages → Music pages. */
+  viewLabel?: string;
+}) {
   const href = `/albums/${album.slug}`;
   const hasCause = Boolean(album.donationCommitmentId);
 
@@ -70,7 +77,7 @@ export function AlbumCard({ album }: { album: Album }) {
           className="ml-auto inline-flex cursor-pointer items-center justify-center border border-ink px-[18px] py-[11px] text-[15px] font-semibold whitespace-nowrap text-ink transition-[background-color,color,transform] duration-200 hover:bg-ink hover:text-cream active:translate-y-px"
           href={href}
         >
-          View Album
+          {viewLabel}
           <span className="sr-only"> — {album.title}</span>
         </Link>
       </div>

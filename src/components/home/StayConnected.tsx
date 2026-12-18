@@ -3,14 +3,19 @@ import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
-import { stayConnectedContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import { Reveal } from "@/motion/Reveal";
 
 /**
  * Closing section. Keeps the approved Midnight Stage Blue ending, but sends
  * people to real destinations instead of collecting an email address.
  */
-export function StayConnected() {
+export function StayConnected({
+  content = homePageDefaults.stayConnected,
+}: {
+  content?: PageContent<"homePage">["stayConnected"];
+}) {
   return (
     <Section
       innerClassName="text-center"
@@ -19,14 +24,14 @@ export function StayConnected() {
       width="narrow"
     >
       <Reveal>
-        <Eyebrow tone="dark">{stayConnectedContent.eyebrow}</Eyebrow>
+        <Eyebrow tone="dark">{content.eyebrow}</Eyebrow>
 
         <Heading as="h2" className="mt-[14px]" size="section">
-          {stayConnectedContent.title}
+          {content.title}
         </Heading>
 
         <Text className="mx-auto mt-[20px] max-w-[54ch] text-cream-dim" size="intro">
-          {stayConnectedContent.body}
+          {content.body}
         </Text>
       </Reveal>
 
@@ -35,18 +40,18 @@ export function StayConnected() {
         delay={0.1}
       >
         <Button
-          href={stayConnectedContent.primaryCta.href}
+          href={content.primaryCta.href}
           size="xl"
           variant="primaryOnDark"
         >
-          {stayConnectedContent.primaryCta.label}
+          {content.primaryCta.label}
         </Button>
         <Button
-          href={stayConnectedContent.secondaryCta.href}
+          href={content.secondaryCta.href}
           size="xl"
           variant="outlineOnDark"
         >
-          {stayConnectedContent.secondaryCta.label}
+          {content.secondaryCta.label}
         </Button>
       </Reveal>
     </Section>

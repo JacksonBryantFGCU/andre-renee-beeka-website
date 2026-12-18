@@ -4,8 +4,8 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { collaborationDisclaimer } from "@/data/collaborations";
-import { yearsPreviewContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import type { Collaboration } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
@@ -18,22 +18,28 @@ import { Stagger, StaggerItem } from "@/motion/Stagger";
  * carried in text, never by colour alone, and the disclaimer below the grid
  * is not optional.
  */
-export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] }) {
+export function AcrossTheYearsPreview({
+  entries,
+  content = homePageDefaults.acrossTheYears,
+}: {
+  entries: Collaboration[];
+  content?: PageContent<"homePage">["acrossTheYears"];
+}) {
   return (
     <Section spacing="lg" tone="teal">
       <Reveal className="flex flex-wrap items-end justify-between gap-[24px] border-b border-signal-teal/45 pb-[22px]">
         <div>
-          <Eyebrow tone="dark">{yearsPreviewContent.eyebrow}</Eyebrow>
+          <Eyebrow tone="dark">{content.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[12px] max-w-[22ch]" size="sectionLg">
-            {yearsPreviewContent.title}
+            {content.title}
           </Heading>
         </div>
         <Button
-          href={yearsPreviewContent.cta.href}
+          href={content.cta.href}
           size="md"
           variant="outlineOnDark"
         >
-          {yearsPreviewContent.cta.label}
+          {content.cta.label}
         </Button>
       </Reveal>
 
@@ -55,7 +61,7 @@ export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] })
             </p>
             {entry.verification === "verified" ? null : (
               <Meta className="mt-[8px] block text-smoke" size="sm">
-                Relationship to be confirmed
+                {content.pendingLabel}
               </Meta>
             )}
           </StaggerItem>
@@ -63,7 +69,7 @@ export function AcrossTheYearsPreview({ entries }: { entries: Collaboration[] })
       </Stagger>
 
       <Text className="mt-[24px] max-w-[80ch] text-smoke" size="xs">
-        {collaborationDisclaimer}
+        {content.disclaimer}
       </Text>
     </Section>
   );

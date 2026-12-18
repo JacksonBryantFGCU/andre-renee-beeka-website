@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
+import { getPageContent } from "@/content/pages";
 import { GalleryBrowser } from "@/components/gallery/GalleryBrowser";
 import { Container } from "@/components/layout/Container";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import { getGalleryCollections } from "@/content";
-import { galleryIntro, galleryMeta } from "@/data/gallery";
 import { Reveal } from "@/motion/Reveal";
 import { routeMetadata } from "@/seo/route-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   // No social image: every frame on this page is still a placeholder, so
   // there is no photograph that could honestly represent it.
-  return routeMetadata({ description: galleryMeta.description, path: "/gallery" });
+  const content = await getPageContent("galleryPage");
+  return routeMetadata({ description: content.seo.description, path: "/gallery" });
 }
 
 /**
@@ -28,6 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * unconfigured or empty — see `src/content/normalize/gallery.ts`.
  */
 export default async function GalleryPage() {
+  const content = await getPageContent("galleryPage");
   const collections = await getGalleryCollections();
 
   return (
@@ -36,19 +38,23 @@ export default async function GalleryPage() {
           `position: sticky`, and a transformed ancestor would break that. */}
       <Container className="pt-[64px] pb-[40px]">
         <Reveal onMount variant="rise">
-          <Eyebrow tone="dark">{galleryIntro.eyebrow}</Eyebrow>
+          <Eyebrow tone="dark">{content.hero.eyebrow}</Eyebrow>
           <Heading as="h1" className="mt-[14px]" size="page">
-            {galleryIntro.title}
+            {content.hero.title}
           </Heading>
         </Reveal>
         <Reveal delay={0.1} onMount>
           <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
-            {galleryIntro.body}
+            {content.hero.body}
           </Text>
         </Reveal>
       </Container>
 
-      <GalleryBrowser collections={collections} />
+      <GalleryBrowser
+        collections={collections}
+        lightboxHint={content.hero.lightboxHint}
+        navLabel={content.hero.navLabel}
+      />
     </div>
   );
 }

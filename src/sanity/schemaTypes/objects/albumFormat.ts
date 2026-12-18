@@ -9,7 +9,7 @@ export const albumFormat = defineType({
       name: "id",
       title: "ID",
       type: "string",
-      description: "Stable machine identifier for this format, e.g. \"vinyl\". Used to key the format in the UI.",
+      description: "A short code for this format, e.g. \"cd\" or \"vinyl\" — lowercase letters, numbers and hyphens, no spaces.",
       validation: (rule) =>
         rule
           .required()
@@ -19,7 +19,7 @@ export const albumFormat = defineType({
       name: "label",
       title: "Label",
       type: "string",
-      description: "Display label, e.g. \"Vinyl\".",
+      description: "The name shown to buyers, e.g. \"Vinyl LP\" or \"CD\".",
       validation: (rule) => rule.required(),
     }),
     defineField({
@@ -40,33 +40,35 @@ export const albumFormat = defineType({
       name: "price",
       title: "Price",
       type: "number",
-      description: "Numeric price used for sorting and logic (e.g. \"from $X\").",
+      description: "The price as a plain number, e.g. 15 for $15.00 or 12.99 for $12.99. No dollar sign.",
       validation: (rule) => rule.min(0),
     }),
     defineField({
       name: "currency",
       title: "Currency",
       type: "string",
+      description: "Leave as USD unless told otherwise.",
       initialValue: "USD",
     }),
     defineField({
       name: "physical",
       title: "Physical item",
       type: "boolean",
-      description: "Whether this format ships a physical product.",
+      description: "On for things that get shipped (vinyl, CD). Off for digital downloads.",
       initialValue: true,
     }),
     defineField({
       name: "enabled",
       title: "Enabled",
       type: "boolean",
-      description: "Whether this format is currently offered.",
+      description: "Turn off to hide this format from the site without deleting it.",
       initialValue: true,
     }),
     defineField({
       name: "displayOrder",
       title: "Display order",
       type: "number",
+      description: "Order the formats are listed in. Lower numbers come first.",
     }),
     defineField({
       name: "verification",

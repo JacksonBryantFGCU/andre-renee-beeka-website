@@ -14,7 +14,8 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { albumCoverNote, totalRuntimeMinutes } from "@/data/albums";
+import { getPageContent } from "@/content/pages";
+import { totalRuntimeMinutes } from "@/data/albums";
 import {
   getAlbumBySlug,
   getAlbumSlugs,
@@ -90,6 +91,7 @@ export default async function AlbumPage({
 }) {
   const { slug } = await params;
   const { checkout } = await searchParams;
+  const labels = (await getPageContent("musicPage")).albumPage;
   const album = await getAlbumBySlug(slug);
 
   if (!album) notFound();
@@ -147,7 +149,7 @@ export default async function AlbumPage({
           <div className="lg:sticky lg:top-[calc(var(--header-height)+22px)]">
             <Reveal onMount variant="rise">
               <AlbumArt
-                caption={albumCoverNote}
+                caption={labels.coverNote}
                 cover={album.cover}
                 overlay={
                   <>
@@ -198,7 +200,7 @@ export default async function AlbumPage({
 
             <Reveal className="mt-[24px]">
               <h2 className="font-meta text-[17px] tracking-[0.12em] text-graphite uppercase">
-                Listen elsewhere
+                {labels.listenElsewhere}
               </h2>
               <ul className="mt-[10px] flex list-none flex-wrap gap-[10px] p-0">
                 {album.streaming.map((link) => (
@@ -228,7 +230,7 @@ export default async function AlbumPage({
         <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-2 lg:gap-[64px]">
           <Reveal>
             <Heading as="h2" className="mb-[6px]" size="panel">
-              Tracks
+              {labels.tracksHeading}
             </Heading>
             {album.tracks.length > 0 ? (
               <>
@@ -246,14 +248,14 @@ export default async function AlbumPage({
               </>
             ) : (
               <Meta className="block text-smoke" size="base">
-                Track listing to be supplied by the artists
+                {labels.tracksPending}
               </Meta>
             )}
           </Reveal>
 
           <Reveal delay={0.08}>
             <Heading as="h2" className="mb-[20px]" size="panel">
-              Liner notes
+              {labels.linerNotesHeading}
             </Heading>
             {album.linerNotes.length > 0 ? (
               album.linerNotes.map((note) => (
@@ -267,32 +269,32 @@ export default async function AlbumPage({
               ))
             ) : (
               <Meta className="mb-[18px] block text-smoke" size="base">
-                Liner notes to be supplied by the artists
+                {labels.linerNotesPending}
               </Meta>
             )}
 
             <dl className="mt-[26px] grid grid-cols-[auto_1fr] gap-x-[24px] gap-y-[10px] border-t border-signal-teal/40 pt-[20px] text-[17px]">
               <dt className="font-meta text-[17px] tracking-[0.1em] text-smoke uppercase">
-                Written by
+                {labels.writtenBy}
               </dt>
               <dd className="m-0">{album.credits.writtenBy}</dd>
               <dt className="font-meta text-[17px] tracking-[0.1em] text-smoke uppercase">
-                Produced by
+                {labels.producedBy}
               </dt>
               <dd className="m-0">{album.credits.producedBy}</dd>
               <dt className="font-meta text-[17px] tracking-[0.1em] text-smoke uppercase">
-                Engineered by
+                {labels.engineeredBy}
               </dt>
               <dd className="m-0">{album.credits.engineeredBy}</dd>
               <dt className="font-meta text-[17px] tracking-[0.1em] text-smoke uppercase">
-                Band
+                {labels.band}
               </dt>
               <dd className="m-0">{album.credits.band}</dd>
             </dl>
 
             {album.credits.verification === "unverified" ? (
               <Meta className="mt-[16px] block text-smoke" size="xs">
-                Credits pending confirmation by the artists
+                {labels.creditsPending}
               </Meta>
             ) : null}
           </Reveal>
@@ -304,7 +306,7 @@ export default async function AlbumPage({
         <Section innerClassName="py-[72px]" spacing="none" tone="sleeve">
           <Reveal>
             <Heading as="h2" className="mb-[26px]" size="sectionSm">
-              Related releases
+              {labels.relatedHeading}
             </Heading>
           </Reveal>
           <Stagger className="grid grid-cols-2 gap-[26px] lg:grid-cols-4">

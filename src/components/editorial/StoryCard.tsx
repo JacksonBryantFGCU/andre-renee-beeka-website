@@ -17,9 +17,12 @@ import { pressUnavailableLabel } from "@/data/press";
 export function StoryCard({
   item,
   className,
+  unavailableLabel = pressUnavailableLabel,
 }: {
   item: PressItem;
   className?: string;
+  /** Editable in Studio → Pages → Press & Stories page. */
+  unavailableLabel?: string;
 }) {
   return (
     <article className={cn("group flex flex-col", className)}>
@@ -74,7 +77,7 @@ export function StoryCard({
       </Meta>
       {item.href ? null : (
         <Meta className="mt-[8px] block text-graphite" size="xs">
-          {pressUnavailableLabel}
+          {unavailableLabel}
         </Meta>
       )}
     </article>

@@ -61,12 +61,14 @@ function describe(image: GalleryImage) {
  * opacity change and the photographs do not slide between one another.
  */
 export function GalleryLightbox({
+  hint = galleryIntro.lightboxHint,
   images,
   index,
   onClose,
   onPrevious,
   onNext,
 }: {
+  hint?: string;
   images: GalleryImage[];
   index: number;
   onClose: () => void;
@@ -248,7 +250,7 @@ export function GalleryLightbox({
       </div>
 
       <p className="m-0 text-center font-meta text-[17px] tracking-[0.08em] text-smoke uppercase">
-        {galleryIntro.lightboxHint}
+        {hint}
       </p>
     </m.div>
   );

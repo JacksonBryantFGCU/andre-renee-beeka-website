@@ -5,7 +5,9 @@ import { AnalyticsProviders } from "@/analytics/AnalyticsProviders";
 import { readAnalyticsConfig } from "@/analytics/config";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { getPageContent } from "@/content/pages";
 import { SkipLink } from "@/components/layout/SkipLink";
+import { DraftModeTools } from "@/components/editing/DraftModeTools";
 import { getSiteSettings } from "@/content";
 import { MotionProvider } from "@/motion/MotionProvider";
 import { JsonLdScript } from "@/seo/JsonLdScript";
@@ -67,7 +69,10 @@ export default async function RootLayout({
   // consume the same settings object in a single request per render, and so
   // this stays the one narrowly-scoped place doing a CMS read above the page
   // level rather than forcing every route to opt into it individually.
-  const site = await getSiteSettings();
+  const [site, navigation] = await Promise.all([
+    getSiteSettings(),
+    getPageContent("siteNavigation"),
+  ]);
   const seo = createSeoContext(site.settings, getMetadataOrigin());
 
   return (
@@ -88,11 +93,16 @@ export default async function RootLayout({
             rendered by Server Components before it reaches this provider, so
             nothing below is converted to a Client Component by being here. */}
         <MotionProvider>
-          <SiteHeader settings={site.settings} />
+          <SiteHeader
+            links={navigation.header.links}
+            settings={site.settings}
+            shopLabel={navigation.header.shopLabel}
+          />
           <main className="flex-1" id="main-content">
             {children}
           </main>
           <SiteFooter
+            navigation={navigation.footer}
             settings={site.settings}
             socialLinks={site.socialLinks}
           />
@@ -110,6 +120,9 @@ export default async function RootLayout({
             down as an already-resolved public object: no Client Component in
             this repository reads process.env. */}
         <AnalyticsProviders config={readAnalyticsConfig()} />
+        {/* Click-to-edit overlay for Studio's Presentation tool. Renders
+            nothing unless Draft Mode is on. */}
+        <DraftModeTools />
       </body>
     </html>
   );

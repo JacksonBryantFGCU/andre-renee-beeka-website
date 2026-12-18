@@ -44,7 +44,25 @@ export interface SeoContext {
   origin: string | null;
 }
 
-export function createSeoContext(settings: SiteSettings, origin: string | null): SeoContext {
+/**
+ * Removes the invisible click-to-edit markers that preview mode adds to
+ * Sanity text, so they never reach <title>, meta tags or structured data.
+ * Outside preview mode there are none and this changes nothing.
+ */
+const STEGA_CHARS = /[\u200B-\u200D\u2060-\u2064\uFEFF]/g;
+export function cleanText<T extends string | undefined | null>(value: T): T {
+  return (typeof value === "string" ? value.replace(STEGA_CHARS, "") : value) as T;
+}
+
+export function createSeoContext(rawSettings: SiteSettings, origin: string | null): SeoContext {
+  const settings: SiteSettings = {
+    ...rawSettings,
+    name: cleanText(rawSettings.name),
+    tagline: cleanText(rawSettings.tagline),
+    description: cleanText(rawSettings.description),
+    legalNotice: cleanText(rawSettings.legalNotice),
+    copyright: cleanText(rawSettings.copyright),
+  };
   return {
     settings,
     siteName: settings.name,
@@ -107,7 +125,13 @@ export function resolveRouteTitle(input: RouteMetadataInput): string | undefined
   return registered.title;
 }
 
-export function buildRouteMetadata(context: SeoContext, input: RouteMetadataInput): Metadata {
+export function buildRouteMetadata(context: SeoContext, rawInput: RouteMetadataInput): Metadata {
+  const input: RouteMetadataInput = {
+    ...rawInput,
+    ...(rawInput.title !== undefined ? { title: cleanText(rawInput.title) } : {}),
+    ...(rawInput.description !== undefined ? { description: cleanText(rawInput.description) } : {}),
+    ...(rawInput.image ? { image: { ...rawInput.image, alt: cleanText(rawInput.image.alt) } } : {}),
+  };
   const description = input.description?.trim() || context.description;
   const canonical = absoluteUrl(input.path, context.origin);
   const title = resolveRouteTitle(input);

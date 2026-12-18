@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getPageContent } from "@/content/pages";
+import type { SupportTile } from "@/data/contact";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { Section } from "@/components/layout/Section";
 import { Button } from "@/components/ui/Button";
@@ -7,13 +9,6 @@ import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { getAlbums, getSiteSettings } from "@/content";
-import {
-  contactFormContent,
-  contactIntro,
-  contactMeta,
-  musicWithPurpose,
-  supportTiles as placeholderSupportTiles,
-} from "@/data/contact";
 import { stagger } from "@/motion/config";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
@@ -23,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
   // No organization name appears here: every commitment is still unapproved.
   // No email address either — the published address, when one exists, lives
   // on the page itself and is never mirrored into metadata.
-  return routeMetadata({ description: contactMeta.description, path: "/contact" });
+  const content = await getPageContent("contactPage");
+  return routeMetadata({ description: content.seo.description, path: "/contact" });
 }
 
 const chip =
@@ -45,6 +41,7 @@ const chip =
  * configuration itself.
  */
 export default async function ContactPage() {
+  const content = await getPageContent("contactPage");
   const [{ streamingLinks, contactEmail, contactLabel, shippingSummary }, albums] = await Promise.all([
     getSiteSettings(),
     getAlbums(),
@@ -54,22 +51,31 @@ export default async function ContactPage() {
     .map((album) => album.donationCommitment)
     .filter((commitment): commitment is NonNullable<typeof commitment> => Boolean(commitment));
 
-  const supportTiles = placeholderSupportTiles.map((tile) => {
-    if (tile.id === "listen") return { ...tile, links: streamingLinks.slice(0, 2) };
-    if (tile.id === "buy" && shippingSummary) return { ...tile, body: shippingSummary };
-    return tile;
-  });
+  // The three boxes keep their fixed layout; their wording comes from the
+  // Contact page document. Site Settings → Shipping summary, when filled in,
+  // still replaces the "Buy a record" paragraph, as before.
+  const { support } = content;
+  const supportTiles: SupportTile[] = [
+    {
+      id: "buy",
+      title: support.buyTitle,
+      body: shippingSummary || support.buyBody,
+      action: support.buyButton,
+    },
+    { id: "listen", title: support.listenTitle, body: support.listenBody, links: streamingLinks.slice(0, 2) },
+    { id: "shows", title: support.showsTitle, body: support.showsBody, status: support.showsStatus },
+  ];
 
   return (
     <>
       <Section spacing="sm" tone="black">
         <Reveal onMount variant="rise">
           <Heading as="h1" size="pageSm">
-            {contactIntro.title}
+            {content.hero.title}
           </Heading>
         </Reveal>
         <Text className="mt-[20px] max-w-[58ch] text-smoke" size="intro">
-          {contactIntro.body}
+          {content.hero.body}
         </Text>
         {contactEmail ? (
           <Meta className="mt-[16px] block text-smoke" size="sm">
@@ -152,12 +158,12 @@ export default async function ContactPage() {
         tone="blue"
       >
         <Reveal>
-          <Eyebrow tone="dark">{musicWithPurpose.eyebrow}</Eyebrow>
+          <Eyebrow tone="dark">{content.musicWithPurpose.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[14px]" size="sectionSm">
-            {musicWithPurpose.title}
+            {content.musicWithPurpose.title}
           </Heading>
           <Text className="mt-[20px] max-w-[48ch] text-cream-dim" size="base">
-            {musicWithPurpose.body}
+            {content.musicWithPurpose.body}
           </Text>
         </Reveal>
 
@@ -179,7 +185,7 @@ export default async function ContactPage() {
           ))}
           <StaggerItem>
             <Meta className="block text-smoke" size="sm">
-              {musicWithPurpose.note}
+              {content.musicWithPurpose.note}
             </Meta>
           </StaggerItem>
         </Stagger>
@@ -192,13 +198,13 @@ export default async function ContactPage() {
       >
         <Reveal>
           <Heading as="h2" size="sectionSm">
-            {contactFormContent.heading}
+            {content.form.heading}
           </Heading>
           <Text className="mt-[18px] text-ink-soft" size="base">
-            {contactFormContent.body}
+            {content.form.body}
           </Text>
           <Meta className="mt-[18px] block text-graphite" size="sm">
-            {contactFormContent.privacyNote}
+            {content.form.privacyNote}
           </Meta>
         </Reveal>
 
@@ -206,7 +212,7 @@ export default async function ContactPage() {
             fields, the error summary, and the outcome region must be present
             and focusable the moment they exist. */}
         <Reveal delay={0.08}>
-          <ContactForm fallbackEmail={contactEmail} />
+          <ContactForm content={content.form} fallbackEmail={contactEmail} />
         </Reveal>
       </Section>
     </>

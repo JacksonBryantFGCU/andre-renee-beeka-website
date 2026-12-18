@@ -24,13 +24,27 @@ export function SiteFooter({
   preview = false,
   settings = placeholderSiteSettings,
   socialLinks = placeholderSocialLinks,
+  navigation,
 }: {
+  /** Column headings and links — editable in Studio → Pages → Menus & 404 page. */
+  navigation?: {
+    exploreHeading: string;
+    exploreLinks: typeof footerNav;
+    detailsHeading: string;
+    detailLinks: typeof footerDetailNav;
+  };
   preview?: boolean;
   /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
   settings?: SiteSettings;
   socialLinks?: SocialLink[];
 }) {
   const Tag = preview ? "div" : "footer";
+  const nav = navigation ?? {
+    exploreHeading: "Explore",
+    exploreLinks: footerNav,
+    detailsHeading: "Details",
+    detailLinks: footerDetailNav,
+  };
 
   return (
     <Tag className={cn("bg-amp-black text-cream", preview && "border border-hairline")}>
@@ -73,9 +87,9 @@ export function SiteFooter({
           </div>
 
           <nav aria-label={preview ? "Footer navigation example" : "Footer"}>
-            <h2 className={columnHeading}>Explore</h2>
+            <h2 className={columnHeading}>{nav.exploreHeading}</h2>
             <ul className="flex list-none flex-col gap-[11px] p-0">
-              {footerNav.map((item) => (
+              {nav.exploreLinks.map((item) => (
                 <li key={item.href}>
                   <Link className={listLink} href={item.href}>
                     {item.label}
@@ -86,9 +100,9 @@ export function SiteFooter({
           </nav>
 
           <div>
-            <h2 className={columnHeading}>Details</h2>
+            <h2 className={columnHeading}>{nav.detailsHeading}</h2>
             <ul className="flex list-none flex-col gap-[11px] p-0">
-              {footerDetailNav.map((item) => (
+              {nav.detailLinks.map((item) => (
                 <li key={item.label}>
                   {item.href ? (
                     <Link className={listLink} href={item.href}>

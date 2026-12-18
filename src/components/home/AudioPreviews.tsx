@@ -3,7 +3,8 @@ import { AudioPlayer } from "@/components/media/AudioPlayer";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
-import { listenContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import type { Album } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 
@@ -15,19 +16,25 @@ import { Reveal } from "@/motion/Reveal";
  * hidden. The player opens on the album's featured preview track when the
  * editor has chosen one (see `featuredPreviewTrackId` on the album schema).
  */
-export function AudioPreviews({ album }: { album: Album }) {
+export function AudioPreviews({
+  album,
+  content = homePageDefaults.listen,
+}: {
+  album: Album;
+  content?: PageContent<"homePage">["listen"];
+}) {
   const previewTracks = album.tracks.filter((track) => track.hasPreview);
 
   return (
     <Section spacing="lg" tone="black">
       <div className="grid grid-cols-1 items-center gap-[32px] lg:grid-cols-[0.85fr_1.15fr] lg:gap-[64px]">
         <Reveal>
-          <Eyebrow tone="dark">{listenContent.eyebrow}</Eyebrow>
+          <Eyebrow tone="dark">{content.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[14px]" size="sectionMd">
-            {listenContent.title}
+            {content.title}
           </Heading>
           <Text className="mt-[20px] max-w-[44ch] text-smoke" size="base">
-            {listenContent.note}
+            {content.note}
           </Text>
         </Reveal>
 

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
-import { contactSheetContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import type { GalleryImage } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
@@ -18,25 +19,36 @@ import { Stagger, StaggerItem } from "@/motion/Stagger";
  * result with fewer than five falls back to the placeholder mosaic wholesale
  * rather than rendering a partially-empty grid.
  */
-export function ContactSheet({ images }: { images: GalleryImage[] }) {
-  const media = images.length >= 5 ? images.slice(0, 5).map((image) => image.media) : contactSheetContent.media;
+export function ContactSheet({
+  images,
+  content = homePageDefaults.contactSheet,
+}: {
+  images: GalleryImage[];
+  content?: PageContent<"homePage">["contactSheet"];
+}) {
+  // Featured gallery photos win when there are enough of them; otherwise the
+  // page's own five frames are used, padded from the built-in frames.
+  const media =
+    images.length >= 5
+      ? images.slice(0, 5).map((image) => image.media)
+      : [...content.media, ...homePageDefaults.contactSheet.media].slice(0, 5);
   const [lead, ...rest] = media;
 
   return (
     <Section spacing="lg" tone="black">
       <Reveal className="flex flex-wrap items-end justify-between gap-[24px]">
         <div>
-          <Eyebrow tone="dark">{contactSheetContent.eyebrow}</Eyebrow>
+          <Eyebrow tone="dark">{content.eyebrow}</Eyebrow>
           <Heading as="h2" className="mt-[12px]" size="sectionMd">
-            {contactSheetContent.title}
+            {content.title}
           </Heading>
         </div>
         <Button
-          href={contactSheetContent.cta.href}
+          href={content.cta.href}
           size="md"
           variant="outlineOnDark"
         >
-          {contactSheetContent.cta.label}
+          {content.cta.label}
         </Button>
       </Reveal>
 
@@ -56,7 +68,7 @@ export function ContactSheet({ images }: { images: GalleryImage[] }) {
       </Stagger>
 
       <Meta className="mt-[14px] block text-smoke" size="xs">
-        {contactSheetContent.caption}
+        {content.caption}
       </Meta>
     </Section>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPageContent } from "@/content/pages";
 import { Section } from "@/components/layout/Section";
 import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { EditorialNote } from "@/components/ui/EditorialNote";
@@ -7,15 +8,7 @@ import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { getCollaborations } from "@/content";
-import {
-  collaborationEditorialNote,
-  collaborationPendingLabel,
-  yearsArchiveSection,
-  yearsIntro,
-  yearsMeta,
-  yearsRoadCaseSection,
-} from "@/data/collaborations";
-import { roadCaseImages } from "@/data/gallery";
+import { yearsArchiveSection } from "@/data/collaborations";
 import { stagger } from "@/motion/config";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
@@ -26,7 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
   // Deliberately generic: no collaborator name appears in metadata, because
   // none of the relationships has been confirmed. No structured data either,
   // and no social image — see src/seo/structured-data.ts.
-  return routeMetadata({ description: yearsMeta.description, path: "/across-the-years" });
+  const content = await getPageContent("yearsPage");
+  return routeMetadata({ description: content.seo.description, path: "/across-the-years" });
 }
 
 /**
@@ -43,6 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * approved layout expects exactly four square frames.
  */
 export default async function AcrossTheYearsPage() {
+  const content = await getPageContent("yearsPage");
   const collaborations = await getCollaborations();
 
   return (
@@ -54,14 +49,14 @@ export default async function AcrossTheYearsPage() {
       >
         <div>
           <Reveal onMount variant="rise">
-            <Eyebrow tone="dark">{yearsIntro.eyebrow}</Eyebrow>
+            <Eyebrow tone="dark">{content.hero.eyebrow}</Eyebrow>
             <Heading as="h1" className="mt-[16px] max-w-[14ch]" size="archive">
-              {yearsIntro.title}
+              {content.hero.title}
             </Heading>
           </Reveal>
           <Reveal delay={0.12} onMount>
             <Text className="mt-[24px] max-w-[52ch] text-smoke" size="intro">
-              {yearsIntro.body}
+              {content.hero.body}
             </Text>
           </Reveal>
         </div>
@@ -70,7 +65,7 @@ export default async function AcrossTheYearsPage() {
         <Reveal as="figure" className="m-0" delay={0.06} onMount variant="rise">
           <PlaceholderMedia
             captionPlacement="scrim"
-            media={yearsIntro.media}
+            media={content.hero.media}
             priority
           />
         </Reveal>
@@ -79,10 +74,10 @@ export default async function AcrossTheYearsPage() {
       <Section spacing="md" tone="teal">
         <Reveal className="flex flex-wrap items-baseline gap-[20px] border-b border-signal-teal/50 pb-[18px]">
           <Heading as="h2" size="sectionSm">
-            {yearsArchiveSection.title}
+            {content.archive.title}
           </Heading>
           <Meta className="text-signal-teal" size="base" tracking="wide">
-            {yearsArchiveSection.status}
+            {content.archive.status}
           </Meta>
         </Reveal>
 
@@ -121,7 +116,7 @@ export default async function AcrossTheYearsPage() {
                   </span>
                   {entry.relationship}
                   {entry.verification === "verified" ? null : (
-                    <> · {collaborationPendingLabel}</>
+                    <> · {content.archive.pendingLabel}</>
                   )}
                 </Meta>
               </StaggerItem>
@@ -130,24 +125,24 @@ export default async function AcrossTheYearsPage() {
         </TimelineRail>
 
         <EditorialNote className="mt-[34px]">
-          {collaborationEditorialNote}
+          {content.archive.editorialNote}
         </EditorialNote>
       </Section>
 
       <Section spacing="md" tone="sleeve">
         <Reveal>
           <Heading as="h2" className="mb-[8px]" size="sectionSm">
-            {yearsRoadCaseSection.title}
+            {content.roadCase.title}
           </Heading>
           <Meta className="mb-[30px] block text-graphite" size="base">
-            {yearsRoadCaseSection.subtitle}
+            {content.roadCase.subtitle}
           </Meta>
         </Reveal>
 
         <Stagger className="grid grid-cols-1 gap-[20px] md:grid-cols-2 lg:grid-cols-4">
-          {roadCaseImages.map((item) => (
-            <StaggerItem as="figure" className="m-0" key={item.id} variant="scaleIn">
-              <PlaceholderMedia captionPlacement="solid" media={item.media} />
+          {content.roadCase.images.map((media, index) => (
+            <StaggerItem as="figure" className="m-0" key={index} variant="scaleIn">
+              <PlaceholderMedia captionPlacement="solid" media={media} />
             </StaggerItem>
           ))}
         </Stagger>

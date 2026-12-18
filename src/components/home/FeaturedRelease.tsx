@@ -6,7 +6,8 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { featuredContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import type { Album } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 
@@ -17,7 +18,13 @@ import { Reveal } from "@/motion/Reveal";
  * this preserves the exact approved wording rather than fabricating a
  * generated summary line.
  */
-export function FeaturedRelease({ album }: { album: Album }) {
+export function FeaturedRelease({
+  album,
+  content = homePageDefaults.featuredRelease,
+}: {
+  album: Album;
+  content?: PageContent<"homePage">["featuredRelease"];
+}) {
   const commitment = album.donationCommitment;
   const purchaseEnabled = album.purchase.kind === "external";
 
@@ -26,14 +33,14 @@ export function FeaturedRelease({ album }: { album: Album }) {
       <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-[430px_1fr] lg:gap-[64px]">
         <Reveal variant="scaleIn">
           <AlbumArt
-            caption={featuredContent.artworkCaption}
+            caption={content.artworkCaption}
             cover={album.cover}
             sizes="(max-width: 1000px) 100vw, 430px"
           />
         </Reveal>
 
         <Reveal delay={0.08}>
-          <Eyebrow tone="light">{featuredContent.eyebrow}</Eyebrow>
+          <Eyebrow tone="light">{content.eyebrow}</Eyebrow>
 
           <Heading as="h2" className="mt-[14px]" size="sectionLg">
             {album.title}
@@ -45,21 +52,21 @@ export function FeaturedRelease({ album }: { album: Album }) {
           </Meta>
 
           <Text className="mt-[24px] max-w-[54ch] text-ink-soft" size="intro">
-            {album.description || featuredContent.description}
+            {album.description || content.description}
           </Text>
 
           <div className="mt-[32px] flex flex-wrap items-center gap-[14px]">
             {purchaseEnabled && album.purchase.href ? (
               <Button external href={album.purchase.href} size="lg">
-                Buy Album
+                {content.buyLabel}
               </Button>
             ) : (
               <Button disabled size="lg">
-                Buy Album
+                {content.buyLabel}
               </Button>
             )}
             <Button href={`/albums/${album.slug}`} size="lg" variant="outline">
-              View Album
+              {content.viewLabel}
             </Button>
           </div>
 

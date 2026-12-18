@@ -18,6 +18,7 @@ import {
   type ContactSubmissionOutcome,
 } from "@/contact/form-state";
 import { CONTACT_INQUIRY_TYPES, DEFAULT_CONTACT_INQUIRY_TYPE } from "@/contact/inquiry-types";
+import type { PageContent } from "@/content/pages/defaults";
 import { contactFormContent } from "@/data/contact";
 import { FadeIn } from "@/motion/FadeIn";
 
@@ -50,6 +51,8 @@ interface ContactFormProps {
    * an unverified or invented address.
    */
   fallbackEmail?: string | null;
+  /** Labels and messages — editable in Studio → Pages → Contact page. */
+  content?: PageContent<"contactPage">["form"];
 }
 
 /**
@@ -65,7 +68,7 @@ interface ContactFormProps {
  * Every other outcome says plainly that nothing was sent, and the entered
  * values are kept so the visitor can retry without retyping.
  */
-export function ContactForm({ fallbackEmail }: ContactFormProps) {
+export function ContactForm({ fallbackEmail, content = contactFormContent }: ContactFormProps) {
   const [errors, setErrors] = useState<ContactFieldErrors>({});
   const [state, setState] = useState<SubmitState>({ phase: "idle" });
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -216,7 +219,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
       <form className="grid gap-[20px]" noValidate onSubmit={handleSubmit}>
         <div>
           <label className={label} htmlFor={id("inquiryType")}>
-            {contactFormContent.labels.topic}
+            {content.labels.topic}
           </label>
           <select
             className={cn(field, "h-[52px]")}
@@ -236,7 +239,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
         <div className="grid grid-cols-1 gap-[16px] md:grid-cols-2">
           <div>
             <label className={label} htmlFor={id("name")}>
-              {contactFormContent.labels.name}
+              {content.labels.name}
               <RequiredMark />
             </label>
             <input
@@ -258,7 +261,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
 
           <div>
             <label className={label} htmlFor={id("email")}>
-              {contactFormContent.labels.email}
+              {content.labels.email}
               <RequiredMark />
             </label>
             <input
@@ -283,7 +286,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
 
         <div>
           <label className={label} htmlFor={id("message")}>
-            {contactFormContent.labels.message}
+            {content.labels.message}
             <RequiredMark />
           </label>
           <textarea
@@ -340,7 +343,7 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
               type="checkbox"
             />
             <span>
-              {contactFormContent.labels.consent}
+              {content.labels.consent}
               <RequiredMark />
             </span>
           </label>
@@ -354,13 +357,13 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
         <div className="flex flex-wrap items-center gap-[14px]">
           <Button disabled={submitting} size="lg" type="submit" variant="primary">
             {submitting
-              ? contactFormContent.labels.submitting
-              : contactFormContent.labels.submit}
+              ? content.labels.submitting
+              : content.labels.submit}
           </Button>
           {submitting ? (
             <FadeIn travel={0}>
               <Meta className="text-graphite" size="sm" tracking="tight">
-                {contactFormContent.status.submitting}
+                {content.status.submitting}
               </Meta>
             </FadeIn>
           ) : null}
@@ -381,10 +384,10 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
           {state.phase === "success" ? (
             <FadeIn className="border border-sand bg-sleeve px-[20px] py-[18px]">
               <Heading as="p" size="item">
-                {contactFormContent.status.successHeading}
+                {content.status.successHeading}
               </Heading>
               <Text className="mt-[8px] text-ink-soft" size="sm">
-                {contactFormContent.status.successBody}
+                {content.status.successBody}
               </Text>
             </FadeIn>
           ) : null}
@@ -392,10 +395,10 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
           {state.phase === "error" ? (
             <FadeIn className="border-l-[3px] border-denim-deep bg-sleeve px-[20px] py-[18px]">
               <Heading as="p" size="item">
-                {contactFormContent.status.errorHeading}
+                {content.status.errorHeading}
               </Heading>
               <Text className="mt-[8px] text-ink-soft" size="sm">
-                {contactFormContent.status.errors[state.code]}
+                {content.status.errors[state.code]}
               </Text>
               {fallbackEmail &&
               (state.code === "deliveryUnavailable" || state.code === "deliveryFailed") ? (

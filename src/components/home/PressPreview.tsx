@@ -2,23 +2,30 @@ import { Section } from "@/components/layout/Section";
 import { StoryCard } from "@/components/editorial/StoryCard";
 import { Heading } from "@/components/ui/Heading";
 import { TextLink } from "@/components/ui/TextLink";
-import { pressPreviewContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import type { PressItem } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
 
-export function PressPreview({ items }: { items: PressItem[] }) {
+export function PressPreview({
+  items,
+  content = homePageDefaults.press,
+}: {
+  items: PressItem[];
+  content?: PageContent<"homePage">["press"];
+}) {
   return (
     <Section spacing="lg" tone="sleeve">
       <Reveal className="flex flex-wrap items-end justify-between gap-[20px] border-b-2 border-ink pb-[20px]">
         <Heading as="h2" size="sectionMd">
-          {pressPreviewContent.title}
+          {content.title}
         </Heading>
         <TextLink
           className="border-b border-denim pb-[6px] text-[16px] font-semibold"
-          href={pressPreviewContent.cta.href}
+          href={content.cta.href}
         >
-          {pressPreviewContent.cta.label}
+          {content.cta.label}
         </TextLink>
       </Reveal>
 
