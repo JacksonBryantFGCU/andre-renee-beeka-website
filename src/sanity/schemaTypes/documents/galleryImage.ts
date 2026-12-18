@@ -4,16 +4,24 @@ export const galleryImage = defineType({
   name: "galleryImage",
   title: "Gallery Image",
   type: "document",
+  groups: [
+    { name: "basics", title: "Basics" },
+    { name: "advanced", title: "Advanced" },
+  ],
   fields: [
     defineField({
       name: "title",
       title: "Title",
+      group: "basics",
+      description: "A short name for the photo. Used in the Studio list and the photo viewer.",
       type: "string",
       validation: (rule) => rule.required(),
     }),
     defineField({
       name: "slug",
       title: "Slug",
+      group: "basics",
+      description: "Short web-friendly ID. Click \"Generate\" to make it from the title.",
       type: "slug",
       options: { source: "title", maxLength: 96 },
       validation: (rule) => rule.required(),
@@ -21,6 +29,8 @@ export const galleryImage = defineType({
     defineField({
       name: "image",
       title: "Image",
+      group: "basics",
+      description: "The photo itself. Drag the circle to choose what stays visible when it's cropped.",
       type: "image",
       options: { hotspot: true },
       validation: (rule) => rule.required(),
@@ -28,27 +38,37 @@ export const galleryImage = defineType({
     defineField({
       name: "altText",
       title: "Alt text",
+      group: "basics",
+      description: "Describe what's in the photo for people using screen readers, e.g. \"Andre playing a red Stratocaster on a dark stage\".",
       type: "string",
       validation: (rule) => rule.required(),
     }),
     defineField({
       name: "caption",
       title: "Caption",
+      group: "basics",
+      description: "Optional. A line shown under the photo in the viewer.",
       type: "string",
     }),
     defineField({
       name: "photographer",
       title: "Photographer",
+      group: "basics",
+      description: "Optional. Who took the photo \u2014 shown as a credit if \"Credit line\" is empty.",
       type: "string",
     }),
     defineField({
       name: "credit",
       title: "Credit line",
+      group: "basics",
+      description: "Optional. The exact credit text to show, e.g. \"Photo \u00a9 Jane Smith\".",
       type: "string",
     }),
     defineField({
       name: "category",
       title: "Category",
+      group: "basics",
+      description: "Which filter tab on the Gallery page this photo appears under.",
       type: "string",
       options: {
         list: [
@@ -66,6 +86,8 @@ export const galleryImage = defineType({
     defineField({
       name: "aspectRatio",
       title: "Aspect ratio",
+      group: "basics",
+      description: "The photo's shape. Choose 16:9 or 3:2 for wide photos so they span two columns.",
       type: "string",
       options: {
         list: [
@@ -81,6 +103,8 @@ export const galleryImage = defineType({
     defineField({
       name: "treatment",
       title: "Treatment",
+      group: "advanced",
+      description: "Not used on the website yet \u2014 photos are shown as uploaded.",
       type: "string",
       options: {
         list: [
@@ -96,17 +120,23 @@ export const galleryImage = defineType({
     defineField({
       name: "featured",
       title: "Featured",
+      group: "basics",
+      description: "Turn on to show this photo in the home page photo strip.",
       type: "boolean",
       initialValue: false,
     }),
     defineField({
       name: "displayOrder",
       title: "Display order",
+      group: "basics",
+      description: "Sets the order in the gallery. Lower numbers come first (1, 2, 3\u2026). Photos without a number go last.",
       type: "number",
     }),
     defineField({
       name: "verification",
       title: "Verification",
+      group: "advanced",
+      description: "Leave as \"Unverified\" until the artists confirm these facts. Unverified items show a small \"unconfirmed\" note on the site.",
       type: "verification",
     }),
   ],
