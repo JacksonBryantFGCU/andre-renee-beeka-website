@@ -43,8 +43,13 @@ function Wordmark({ preview, settings }: { preview: boolean; settings: SiteSetti
 export function SiteHeader({
   preview = false,
   settings = placeholderSiteSettings,
+  links = primaryNav,
+  shopLabel = "Shop Albums",
 }: {
   preview?: boolean;
+  /** Menu links and button text — editable in Studio → Pages → Menus & 404 page. */
+  links?: typeof primaryNav;
+  shopLabel?: string;
   /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
   settings?: SiteSettings;
 }) {
@@ -64,7 +69,7 @@ export function SiteHeader({
           aria-label={preview ? "Primary navigation example" : "Primary"}
           className="ml-auto hidden items-center gap-[30px] lg:flex"
         >
-          {primaryNav.map((item) => (
+          {links.map((item) => (
             <NavLink href={item.href} key={item.href}>
               {item.label}
             </NavLink>
@@ -73,7 +78,7 @@ export function SiteHeader({
             className="border border-cream bg-cream px-[20px] py-[12px] text-[15px] font-semibold text-amp-black transition-[background-color,transform] duration-200 hover:bg-sleeve active:translate-y-px"
             href={SHOP_HREF}
           >
-            Shop Albums
+            {shopLabel}
           </Link>
         </nav>
 
@@ -86,7 +91,7 @@ export function SiteHeader({
           </span>
         ) : (
           <MobileMenu
-            items={primaryNav}
+            items={links}
             shopHref={SHOP_HREF}
             siteName={settings.name}
           />

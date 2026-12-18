@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { AcrossTheYearsPreview } from "@/components/home/AcrossTheYearsPreview";
 import { AudioPreviews } from "@/components/home/AudioPreviews";
@@ -14,6 +15,7 @@ import {
   getFeaturedPressEntries,
   getQuotes,
 } from "@/content";
+import { getPageContent, HOME_SECTIONS, type HomeSection } from "@/content/pages";
 import { routeMetadata } from "@/seo/route-metadata";
 
 /**
@@ -26,18 +28,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Homepage. Section order and tonal rhythm follow the approved v3 export:
- * blue → cream → black → cream → teal → black → cream → blue.
+ * Homepage. The default section order and tonal rhythm follow the approved v3
+ * export: blue → cream → black → cream → teal → black → cream → blue.
  *
- * The hero's headline/lede/stats and the partnership section's short blurb
- * are editorial marketing copy with no matching CMS field (the schema models
- * artist biography paragraphs, not a homepage tagline) — they stay as
- * placeholder content. Everything else below fetches through `@/content`,
- * which falls back to the same placeholder data whenever Sanity is
- * unconfigured, empty, or a section doesn't have enough usable content.
+ * All wording and photos come from the "Home page" document in Studio
+ * (Pages folder), laid over the built-in copy in src/content/pages/defaults.ts.
+ * Editors can also reorder sections or hide them; an unknown or duplicate
+ * section name is ignored, and an empty list means the original order.
  */
 export default async function HomePage() {
-  const [album, quotes, collaborations, galleryImages, pressItems] = await Promise.all([
+  const [content, album, quotes, collaborations, galleryImages, pressItems] = await Promise.all([
+    getPageContent("homePage"),
     getFeaturedAlbum(),
     getQuotes(),
     getFeaturedCollaborations(),
@@ -45,16 +46,26 @@ export default async function HomePage() {
     getFeaturedPressEntries(),
   ]);
 
+  const sections: Record<HomeSection, React.ReactNode> = {
+    hero: <Hero content={content.hero} />,
+    featuredRelease: <FeaturedRelease album={album} content={content.featuredRelease} />,
+    listen: <AudioPreviews album={album} content={content.listen} />,
+    partnership: <Partnership content={content.partnership} quote={quotes[0]} />,
+    acrossTheYears: <AcrossTheYearsPreview content={content.acrossTheYears} entries={collaborations.slice(0, 6)} />,
+    contactSheet: <ContactSheet content={content.contactSheet} images={galleryImages} />,
+    press: <PressPreview content={content.press} items={pressItems} />,
+    stayConnected: <StayConnected content={content.stayConnected} />,
+  };
+
+  const order = [...new Set(content.sections)].filter((name): name is HomeSection =>
+    (HOME_SECTIONS as readonly string[]).includes(name),
+  );
+
   return (
     <>
-      <Hero />
-      <FeaturedRelease album={album} />
-      <AudioPreviews album={album} />
-      <Partnership quote={quotes[0]} />
-      <AcrossTheYearsPreview entries={collaborations.slice(0, 6)} />
-      <ContactSheet images={galleryImages} />
-      <PressPreview items={pressItems} />
-      <StayConnected />
+      {(order.length > 0 ? order : HOME_SECTIONS).map((name) => (
+        <Fragment key={name}>{sections[name]}</Fragment>
+      ))}
     </>
   );
 }

@@ -25,8 +25,13 @@ const tab =
  */
 export function GalleryBrowser({
   collections,
+  navLabel = galleryIntro.navLabel,
+  lightboxHint = galleryIntro.lightboxHint,
 }: {
   collections: GalleryCollection[];
+  /** Editable in Studio → Pages → Gallery page. */
+  navLabel?: string;
+  lightboxHint?: string;
 }) {
   const [collectionId, setCollectionId] = useState(collections[0].id);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -70,7 +75,7 @@ export function GalleryBrowser({
       <div className="sticky top-[var(--header-height)] z-[40] border-y border-hairline bg-amp-black">
         <Container>
           <nav
-            aria-label={galleryIntro.navLabel}
+            aria-label={navLabel}
             className="flex gap-[6px] overflow-x-auto"
           >
             {collections.map((item) => {
@@ -155,6 +160,7 @@ export function GalleryBrowser({
       <AnimatePresence>
         {openIndex === null ? null : (
           <GalleryLightbox
+            hint={lightboxHint}
             images={images}
             index={openIndex}
             onClose={close}

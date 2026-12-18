@@ -16,6 +16,7 @@ import { album } from './documents/album'
 import { collaboration } from './documents/collaboration'
 import { galleryImage } from './documents/galleryImage'
 import { pressEntry } from './documents/pressEntry'
+import { PAGE_TYPES, pageMedia } from './pages'
 
 export const schema: { types: SchemaTypeDefinition[] } = {
   types: [
@@ -29,6 +30,7 @@ export const schema: { types: SchemaTypeDefinition[] } = {
     albumCredits,
     purchaseLink,
     donationCommitment,
+    pageMedia,
 
     // Documents
     siteSettings,
@@ -37,5 +39,8 @@ export const schema: { types: SchemaTypeDefinition[] } = {
     collaboration,
     galleryImage,
     pressEntry,
+
+    // Editable pages (singletons, see src/sanity/structure.ts)
+    ...PAGE_TYPES,
   ],
 }

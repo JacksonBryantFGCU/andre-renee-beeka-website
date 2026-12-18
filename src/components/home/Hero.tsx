@@ -5,7 +5,8 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
-import { heroContent } from "@/data/home";
+import type { PageContent } from "@/content/pages";
+import { homePageDefaults } from "@/content/pages/defaults";
 import { Parallax } from "@/motion/Parallax";
 import { Reveal } from "@/motion/Reveal";
 
@@ -29,49 +30,49 @@ import { Reveal } from "@/motion/Reveal";
  * The whole sequence is under a second, and under `prefers-reduced-motion`
  * none of it runs — the hero renders exactly as it did before this phase.
  */
-export function Hero() {
+export function Hero({ content = homePageDefaults.hero }: { content?: PageContent<"homePage">["hero"] }) {
   return (
     <section className="overflow-hidden bg-stage-blue text-cream">
       <Container className="grid grid-cols-1 items-stretch gap-0 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="py-[64px] lg:py-0 lg:pt-[92px] lg:pr-[48px] lg:pb-[96px]">
           <Reveal onMount variant="rise">
             <Eyebrow tone="dark" withRule>
-              {heroContent.eyebrow}
+              {content.eyebrow}
             </Eyebrow>
           </Reveal>
 
           <Reveal delay={0.06} onMount variant="rise">
             <Heading as="h1" className="mt-[26px] max-w-[15ch]" size="hero">
-              {heroContent.headline}
+              {content.headline}
             </Heading>
           </Reveal>
 
           <Reveal delay={0.12} onMount>
             <Text className="mt-[28px] max-w-[50ch] text-cream-dim" size="lede">
-              {heroContent.lede}
+              {content.lede}
             </Text>
           </Reveal>
 
           <Reveal className="mt-[38px] flex flex-wrap gap-[14px]" delay={0.18} onMount>
             <Button
-              href={heroContent.primaryCta.href}
+              href={content.primaryCta.href}
               size="xl"
               variant="primaryOnDark"
             >
-              {heroContent.primaryCta.label}
+              {content.primaryCta.label}
             </Button>
             <Button
-              href={heroContent.secondaryCta.href}
+              href={content.secondaryCta.href}
               size="xl"
               variant="outlineOnDark"
             >
-              {heroContent.secondaryCta.label}
+              {content.secondaryCta.label}
             </Button>
           </Reveal>
 
           <Reveal delay={0.26} onMount>
             <dl className="mt-[52px] flex flex-wrap gap-[32px] border-t border-signal-teal/40 pt-[24px]">
-              {heroContent.stats.map((stat) => (
+              {content.stats.map((stat) => (
                 <div key={stat.label}>
                   <dt>
                     <Meta className="text-smoke" size="xs" tracking="wide">
@@ -91,7 +92,7 @@ export function Hero() {
           <Parallax className="absolute inset-0">
             <PlaceholderMedia
               className="h-full w-full"
-              media={heroContent.media}
+              media={content.media}
               priority
               ratio="4/5"
               sizes="(max-width: 1000px) 100vw, 50vw"
@@ -99,7 +100,7 @@ export function Hero() {
           </Parallax>
           {/* Outside the moving layer on purpose: anchored to the bottom of
               the frame, it would drift out of the clip and be cut off. */}
-          <MediaCaption media={heroContent.media} placement="scrim" />
+          <MediaCaption media={content.media} placement="scrim" />
         </figure>
       </Container>
     </section>

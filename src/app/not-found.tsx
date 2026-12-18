@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
-import { notFoundContent } from "@/data/site";
+import { getPageContent } from "@/content/pages";
 
 /**
  * A 404 is served at whatever URL the visitor mistyped, so it must not be
@@ -23,7 +23,8 @@ export const metadata: Metadata = {
  *
  * The root layout supplies the <main> landmark, header, and footer.
  */
-export default function NotFound() {
+export default async function NotFound() {
+  const notFoundContent = (await getPageContent("siteNavigation")).notFound;
   return (
     <Section
       innerClassName="pt-[96px] pb-[120px] lg:pt-[120px] lg:pb-[150px]"

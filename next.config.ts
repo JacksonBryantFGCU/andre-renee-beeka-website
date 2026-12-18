@@ -42,8 +42,9 @@ const analyticsCsp = analyticsCspHosts(readAnalyticsConfig());
  *
  * What this policy does buy, with no compatibility cost:
  *
- * - `frame-ancestors 'none'` — the site cannot be framed. Clickjacking a
- *   purchase or contact submission is off the table.
+ * - `frame-ancestors 'self'` — the site can be framed only by its own origin
+ *   (the embedded Studio's Presentation tool, for click-to-edit). Clickjacking
+ *   a purchase or contact submission from another site is off the table.
  * - `base-uri 'self'` — an injected `<base>` tag cannot re-point every
  *   relative URL on the page at an attacker's host.
  * - `object-src 'none'` — no plugin content.
@@ -102,7 +103,10 @@ function buildContentSecurityPolicy(): string {
     "default-src": ["'self'"],
     "base-uri": ["'self'"],
     "object-src": ["'none'"],
-    "frame-ancestors": ["'none'"],
+    // Same-origin only: Studio's Presentation tool (served from /studio on
+    // this same origin) shows the site in a frame for click-to-edit. Every
+    // other origin is still refused, so clickjacking stays off the table.
+    "frame-ancestors": ["'self'"],
     "form-action": ["'self'"],
     "script-src": scriptSrc,
     "style-src": ["'self'", "'unsafe-inline'"],
@@ -161,9 +165,10 @@ const baseSecurityHeaders = [
   // cross-origin. `/purchase/success` tightens this further to `same-origin`
   // because its URL carries a Checkout Session ID.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Belt-and-braces alongside `frame-ancestors 'none'`, for the CSP-less
+  // Belt-and-braces alongside `frame-ancestors 'self'`, for the CSP-less
   // `/studio` path and for any agent that honours only this header.
-  { key: "X-Frame-Options", value: "DENY" },
+  // SAMEORIGIN (not DENY) so Studio's Presentation tool can frame the site.
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   // This site asks for none of these. `payment=()` is safe specifically
   // because Checkout is Stripe-hosted on Stripe's own origin — this page
   // never invokes the Payment Request API itself.
@@ -202,6 +207,24 @@ const nextConfig: NextConfig = {
         pathname: "/images/**",
       },
     ],
+  },
+  async redirects() {
+    return [
+      {
+        // Studio moved to named workspaces (/studio/site and /studio/practice
+        // — see sanity.config.ts). Keep bookmarks and links in the old
+        // single-workspace shape (/studio/structure/…, /studio/presentation…)
+        // working by sending them to the Website workspace.
+        source: "/studio/:tool(structure|presentation|vision|releases|intent)/:path*",
+        destination: "/studio/site/:tool/:path*",
+        permanent: false,
+      },
+      {
+        source: "/studio/:tool(structure|presentation|vision|releases|intent)",
+        destination: "/studio/site/:tool",
+        permanent: false,
+      },
+    ];
   },
   async headers() {
     return [
