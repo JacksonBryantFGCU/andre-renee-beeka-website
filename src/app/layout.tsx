@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Barlow_Condensed, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { AnalyticsProviders } from "@/analytics/AnalyticsProviders";
-import { readAnalyticsConfig } from "@/analytics/config";
+import { isAnyAnalyticsEnabled, readAnalyticsConfig } from "@/analytics/config";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { getPageContent } from "@/content/pages";
@@ -74,6 +74,7 @@ export default async function RootLayout({
     getPageContent("siteNavigation"),
   ]);
   const seo = createSeoContext(site.settings, getMetadataOrigin());
+  const analyticsConfig = readAnalyticsConfig();
 
   return (
     <html
@@ -104,6 +105,7 @@ export default async function RootLayout({
           <SiteFooter
             navigation={navigation.footer}
             settings={site.settings}
+            showAnalyticsPreferences={isAnyAnalyticsEnabled(analyticsConfig)}
             socialLinks={site.socialLinks}
           />
         </MotionProvider>
@@ -119,7 +121,7 @@ export default async function RootLayout({
             The environment is read here, in a Server Component, and passed
             down as an already-resolved public object: no Client Component in
             this repository reads process.env. */}
-        <AnalyticsProviders config={readAnalyticsConfig()} />
+        <AnalyticsProviders config={analyticsConfig} />
         {/* Click-to-edit overlay for Studio's Presentation tool. Renders
             nothing unless Draft Mode is on. */}
         <DraftModeTools />
