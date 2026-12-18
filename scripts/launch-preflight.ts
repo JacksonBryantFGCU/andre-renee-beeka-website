@@ -30,13 +30,24 @@
  *   is fragile, and a gate that silently half-ran a check is worse than one
  *   that tells you what to run.
  */
+import {
+  isValidCloudflareTokenShape,
+  isValidMeasurementIdShape,
+  readAnalyticsConfig,
+} from "../src/analytics/config";
 import { readR2Env, readStripeEnv } from "../src/commerce/env";
 import { isValidWebhookSecretShape } from "../src/commerce/validation";
 import { isContactDeliveryConfigured } from "../src/contact/env";
+import {
+  evaluateAnalyticsReadiness,
+  evaluatePrivacyGuards,
+  summarizeAnalyticsReadiness,
+} from "../src/launch/analytics-readiness";
 import { collectContentFindings } from "../src/launch/collect-content";
 import { evaluateDeploymentReadiness } from "../src/launch/deployment-readiness";
 import { summarize, type Finding, type PreflightMode } from "../src/launch/findings";
 import { isSanityConfigured } from "../src/sanity/lib/env-check";
+import { resolveSiteUrl } from "../src/seo/site-url";
 
 const TAG = "[launch:preflight]";
 
@@ -61,6 +72,7 @@ const MANUAL_GATES = [
   "pnpm commerce:diagnose-tracks",
   "pnpm contact:diagnose",
   "pnpm audio:diagnose",
+  "pnpm analytics:diagnose",
 ];
 
 function printGroup(label: string, findings: readonly Finding[]) {
@@ -109,11 +121,57 @@ async function main() {
     contentWarningCount: contentSummary.warnings.length,
   });
 
-  const summary = summarize(deployment);
+  // Analytics is deliberately non-critical: every configuration finding it
+  // produces is a warning or an info line. The one thing that can block is a
+  // failed privacy guarantee — a Session ID reaching the event layer, or a
+  // sensitive route no longer being excluded — which `evaluatePrivacyGuards`
+  // re-proves by running the real sanitizer, not by reading a file.
+  const analyticsConfig = readAnalyticsConfig();
+  const rawCloudflareToken = process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim() ?? "";
+  const rawMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? "";
+  const r2 = readR2Env();
+
+  const analytics = [
+    ...evaluatePrivacyGuards(),
+    ...evaluateAnalyticsReadiness({
+      mode,
+      config: analyticsConfig,
+      nodeEnv: process.env.NODE_ENV,
+      developmentOverride:
+        process.env.NEXT_PUBLIC_ANALYTICS_ALLOW_IN_DEVELOPMENT?.trim().toLowerCase() === "true",
+      siteUrlUsable:
+        resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL, { production: mode === "production" })
+          .issue === null,
+      cloudflareTokenMalformed:
+        rawCloudflareToken.length > 0 && !isValidCloudflareTokenShape(rawCloudflareToken),
+      measurementIdMalformed:
+        rawMeasurementId.length > 0 && !isValidMeasurementIdShape(rawMeasurementId),
+      tokenReusesR2Credential:
+        rawCloudflareToken.length > 0 &&
+        [r2?.accessKeyId, r2?.secretAccessKey, r2?.accountId].some(
+          (value) => value === rawCloudflareToken,
+        ),
+    }),
+  ];
+
+  const summary = summarize([...deployment, ...analytics]);
 
   printGroup(`blocking (${summary.blocking.length})`, summary.blocking);
   printGroup(`warnings (${summary.warnings.length})`, summary.warnings);
   printGroup(`status (${summary.info.length})`, summary.info);
+
+  console.log("");
+  console.log(
+    `${TAG} analyticsReadiness=${summarizeAnalyticsReadiness(analyticsConfig, analytics)} cloudflare=${
+      analyticsConfig.cloudflare.enabled ? "ready" : "disabled"
+    } vercelAnalytics=${
+      analyticsConfig.vercel.webAnalytics ? "ready" : "unavailable"
+    } speedInsights=${
+      analyticsConfig.vercel.speedInsights ? "ready" : "unavailable"
+    } ga4=${analyticsConfig.google.enabled ? "ready (consent-gated)" : "disabled"} consent=ready sensitiveRoutePrivacy=${
+      analytics.some((finding) => finding.severity === "blocking") ? "FAILED" : "ready"
+    }`,
+  );
 
   console.log("");
   console.log(

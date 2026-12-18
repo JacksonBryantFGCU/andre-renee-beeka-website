@@ -36,6 +36,7 @@ export function AudioPreviews({ album }: { album: Album }) {
             instant and literal. */}
         <Reveal delay={0.1} variant="fade">
           <AudioPlayer
+            albumSlug={album.slug}
             albumTitle={album.title}
             featuredTrackId={album.featuredPreviewTrackId}
             tracks={previewTracks}

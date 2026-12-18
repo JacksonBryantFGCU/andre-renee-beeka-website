@@ -20,14 +20,17 @@ import { FadeIn } from "@/motion/FadeIn";
  */
 export function TrackList({
   tracks,
+  albumSlug,
   featuredTrackId,
   className,
 }: {
   tracks: Track[];
+  /** Passed through for preview analytics only; playback ignores it. */
+  albumSlug?: string;
   featuredTrackId?: string;
   className?: string;
 }) {
-  const player = useAudioPreview(tracks, { initialTrackId: featuredTrackId });
+  const player = useAudioPreview(tracks, { albumSlug, initialTrackId: featuredTrackId });
   const anyPlayable = tracks.some((track) => track.previewUrl);
 
   return (

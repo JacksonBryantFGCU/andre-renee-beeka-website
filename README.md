@@ -15,8 +15,14 @@ do not read from Sanity yet** — every page still imports from
 - **Next.js** (App Router) + **TypeScript** + **Tailwind v4**
 - **Sanity** — Studio mounted at `/studio`, schema in `src/sanity`, typed
   query layer in `src/content`
-- No auth, no payments, no email delivery, no analytics — all deliberately
-  out of scope for this phase
+- **Stripe** (test mode) — full-album and individual-track Checkout, webhook
+  verification, and private **Cloudflare R2** fulfillment
+- **Resend** — contact-form delivery only
+- **Motion for React** — one site-wide animation boundary
+- **Analytics** — a layered, consent-aware integration of Cloudflare Web
+  Analytics, Vercel Web Analytics / Speed Insights, and GA4. Off by default
+  and off in every environment today; see [Analytics](#analytics-phase-13)
+- No authentication, and no live payments
 
 ## Public routes
 
@@ -2765,6 +2771,572 @@ and returns `undefined` when no project is configured; `src/sanity/env.ts`
 still throws, which is correct for the Studio. Covered by
 `src/sanity/lib/__tests__/image.test.ts`.
 
+## Analytics (Phase 13)
+
+Four analytics capabilities, from three providers, each with one job and each
+independently switchable. **Everything is off by default.** With nothing
+configured the site makes no analytics request, sets no cookie, writes no
+storage, and shows no consent banner — it is byte-for-byte the site that
+shipped before this phase, including its Content-Security-Policy.
+
+> **This is technical privacy support, not legal advice.** Nothing here
+> establishes compliance with GDPR, ePrivacy, UK PECR, CCPA, or any other
+> regime. It gives visitors a real, working choice and makes GA4 respect it.
+> Whether that choice is sufficient — and whether consent must also be
+> obtained before Cloudflare's or Vercel's cookieless measurement runs — is a
+> question for the site's owners and their counsel, not for this codebase.
+
+### Why four capabilities and not one
+
+| Capability | Answers | Cost |
+| --- | --- | --- |
+| Cloudflare Web Analytics | How much traffic, which pages, where from, which devices/browsers/countries, real-user performance | Free |
+| Vercel Web Analytics | The same questions again, but per deployment, with route-level detail and bounded custom events | **Plan-gated — see the warning below** |
+| Vercel Speed Insights | Core Web Vitals from real visitors — is the motion system costing anyone anything? | **Plan-gated — see the warning below** |
+| Google Analytics 4 (Standard) | Visitor journeys, acquisition, funnels, paths, and the custom behavioural events | Free |
+
+Cloudflare is the baseline and the one that should always be on: it is free,
+cookieless, needs no consent prompt to be useful, and answers most of the
+questions above on its own. GA4 exists for the questions Cloudflare
+deliberately cannot answer — how a visitor moved through the site before they
+started a purchase — and is the only provider that costs the visitor a
+consent decision. Vercel's two are optional refinements of the first and a
+Core Web Vitals source respectively.
+
+**No paid analytics product is enabled by this codebase.** No GA 360, no
+Vercel Analytics Plus, no session replay, no heatmaps, no marketing suite.
+Nothing here changes a plan, a quota, or a spend setting.
+
+#### The Vercel plan warning — read before enabling either Vercel flag
+
+This is a commercial client website. **Vercel's Hobby plan is not a valid
+production tier for commercial use**, and Vercel Web Analytics and Speed
+Insights are plan-gated capabilities with their own quotas and costs. Neither
+is free for this site, and this repository will not tell you whether the
+project's plan provides them — `pnpm analytics:diagnose` reports
+`provider.vercel.planVerified=no (not knowable from this repository)` and
+means it.
+
+Setting `NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=true` does not purchase, enable,
+or upgrade anything. It tells the application to load a script that Vercel
+either serves or does not, based on what the project's plan actually
+provides. If the capability is not enabled, the same-origin script 404s, no
+data is sent, and nothing else on the page is affected.
+
+The committed default is **off for both**, and the site is fully functional
+that way. `pnpm launch:preflight -- production` reports them as warnings, not
+blockers, and says so in those words.
+
+Speed Insights is worth the conversation specifically because of Phase 12.
+Reveal-on-scroll wrappers, staggered entrances, and parallax are the classic
+source of real-user INP and CLS regressions that never reproduce on a
+developer's machine: they are cheap on a desktop with a fast GPU and
+expensive on a mid-range phone on a bad network. Field Core Web Vitals are
+the only honest check on whether the site-wide motion system is costing
+visitors anything. Cloudflare Web Analytics reports real-user performance too
+and is a partial substitute.
+
+### Architecture
+
+```
+src/analytics/
+  config.ts                     provider enablement (server/Node only)
+  routes.ts                     excluded routes + the URL policy
+  events.ts                     the closed event contract + sanitizer
+  streaming-service.ts          bounded service enum for outbound links
+  consent.ts                    consent state, store, and persistence
+  track.ts                      trackAnalyticsEvent — the one entry point
+  csp.ts                        the exact CSP hosts each provider needs
+  google-gtag.ts                every command GA4 is ever sent
+  vercel-beacon.ts              Vercel's first-party endpoints + queue
+  AnalyticsProviders.tsx        the single client boundary
+  CloudflareAnalytics.tsx       the beacon
+  VercelAnalytics.tsx           both Vercel clients
+  GoogleAnalytics.tsx           the GA4 tag
+  AnalyticsConsent.tsx          the preference surface
+  AnalyticsPreferencesButton.tsx  the footer control
+  useAnalyticsConsent.ts        the store binding
+```
+
+`<AnalyticsProviders />` is mounted **once**, in the root layout, as a
+sibling of `MotionProvider` — never inside it. The Motion boundary is exactly
+what Phase 12 left it. No Server Component became a Client Component, and no
+route became dynamic: the boundary uses client-side hooks only, and the build
+produces the same eight statically prerendered routes with all four providers
+enabled as with none.
+
+The environment is read in the root layout — a Server Component — and the
+resolved, public-safe object is passed down as a prop.
+`src/seo/__tests__/route-safety.test.ts` forbids every Client Component in
+this repository from reading the environment directly, and analytics is not
+an exception to that rule.
+
+**Business logic does not depend on analytics.** No commerce, contact,
+content, Sanity, server, SEO, or Motion module imports anything from
+`src/analytics/`, and no API route does either — asserted in
+`src/analytics/__tests__/analytics-boundary.test.ts`. If every provider fails
+to load, the site is entirely unaffected.
+
+### Consent
+
+Three states: `unset`, `allowed`, `essential`.
+
+- **GA4 is the only consent-gated provider.** It is not on the page at all
+  until the visitor chooses "Allow analytics", so before that no request
+  reaches Google and no `_ga` cookie can exist. That is a stronger guarantee
+  than loading the tag with storage denied.
+- **Cloudflare runs independently.** Its beacon sets no cookie, writes no
+  storage, and builds no per-visitor or cross-site identifier — it counts
+  page loads, not people.
+- **Vercel's clients run on their own documented model** rather than being
+  folded behind Google's consent state. Putting them there would be a claim
+  this codebase cannot support.
+
+Both of those last two are engineering judgements recorded so they can be
+revisited as *advice*, rather than rediscovered as behaviour.
+
+The preference is stored in `localStorage` under one key,
+`beeka.analytics-consent`, holding one of two literal strings and nothing
+else — no identifier, no timestamp, nothing that distinguishes one visitor
+from another. `localStorage` rather than a cookie so the value is never
+transmitted to the server; it is a browser-local UI preference and the server
+has no business seeing it. Every access is wrapped, because blocked storage
+must never be the thing that breaks a page.
+
+`unset` and `essential` behave identically to every provider. They are kept
+distinct only so the banner knows whether it has been answered: declining is
+a decision, and re-prompting someone who declined would be a dark pattern.
+
+#### The consent surface
+
+A `region`, not a `dialog`: nothing is blocked, nothing is dimmed, there is
+no focus trap, and the visitor can read the site, play a preview, and
+complete a purchase without answering it. A focus trap is justified only when
+a surface genuinely owns the interaction, and this one does not.
+
+"Allow analytics" and "Essential only" are the same component, the same
+variant, the same size, side by side. Neither is preselected, neither is
+styled to be dismissed, and there is no "manage preferences" step that makes
+declining slower than accepting. It is fixed to the bottom of the viewport
+and dismissed by either choice; purchase and download controls live in page
+content, never pinned to the viewport, so there is nothing for it to
+permanently obscure. It animates nothing, so it is reduced-motion-safe by
+construction, and it uses no Motion wrapper.
+
+**No analytics event is emitted for either choice** — least of all for
+declining.
+
+A visitor can change their mind at any time from **Analytics preferences** in
+the footer.
+
+### What GA4 is and is not told
+
+Every command sent to Google is in `src/analytics/google-gtag.ts` and asserted
+in its tests. On initialisation:
+
+- Consent Mode defaults with **every** storage type denied, then
+  `analytics_storage` alone granted. `ad_storage`, `ad_user_data`, and
+  `ad_personalization` stay denied — there is no code path that grants them.
+- `allow_google_signals: false`, `allow_ad_personalization_signals: false`.
+- `send_page_view: false`, replaced by our own page view per pathname.
+
+Not implemented, deliberately: Google Ads linkage, remarketing, Google
+Signals, enhanced conversions, user-provided data, advertising audiences,
+`user_id`, `user_properties`, and Google Tag Manager. GTM would put a second,
+externally-editable configuration surface in front of the property, and every
+tag added through it would bypass the event contract this phase exists to
+enforce.
+
+The reason we send our own page view is `location.href`: GA4's automatic one
+reports the full URL including any query string, and this site has a Checkout
+return URL carrying a Stripe Session ID. Ours is built from origin +
+pathname.
+
+### Sensitive routes
+
+On these prefixes **no provider is mounted at all**, and
+`trackAnalyticsEvent` refuses to dispatch:
+
+| Prefix | Why |
+| --- | --- |
+| `/purchase` | The Checkout return URL carries `?session_id=cs_…`, an identifier for one customer's purchase. |
+| `/studio` | Authenticated, non-public, and the one path with no CSP. |
+| `/design-system` | Internal reference page; its traffic is ours, not visitors'. |
+| `/api` | Route Handlers render nothing. Listed so the intent is explicit. |
+
+The phase brief offered a choice: exclude `/purchase/success`, or guarantee a
+sanitized path-only value before analytics initialises. **The exclusion was
+taken**, because it does not depend on any provider honouring a URL we hand
+it, and cannot be undone by a provider's own page-view logic reading
+`location.href` for itself. When two providers disagree about what a "page
+location" means, the only reliable answer is that neither is present.
+
+There are three enforcing layers, not one:
+
+1. `AnalyticsProviders` mounts nothing on an excluded path.
+2. `trackAnalyticsEvent` re-checks the live pathname at dispatch time, so a
+   component that outlives a navigation cannot report from `/purchase`.
+3. When any provider is enabled, `/purchase` additionally receives a second,
+   analytics-free Content-Security-Policy. The browser enforces every CSP
+   header it receives, so the two intersect: even if a bug mounted a provider
+   there, its script would not load and its beacon would not send.
+
+**Consequence, stated plainly:** `paid_download_requested` is instrumented at
+both download call sites but **never actually reaches a provider**, because
+downloads only ever happen on `/purchase/success`. That is the honest cost of
+choosing the safer exclusion, it is not a bug, and both the call-site
+comments and `pnpm analytics:diagnose` say so. The call sites stay because
+that is where the event belongs the day the return URL no longer carries a
+Session ID.
+
+`src/analytics/__tests__/routes.test.ts` additionally asserts that the
+analytics exclusion list covers every prefix `src/seo/routes.ts` treats as
+non-public, so adding a route there cannot silently leave it tracked here.
+
+### The URL policy
+
+Analytics sees a **pathname and nothing else**. No query string, no fragment,
+no `location.href`. `analyticsPathname` discards everything from the first
+`?` or `#`, and accepts a full URL as input so that a caller who hands over
+`location.href` by mistake gets a path rather than a leak.
+
+### The event contract
+
+Six approved events, a fixed set of properties each, and a validator per
+property. `sanitizeAnalyticsEvent` is the only way into the provider layer:
+an unknown event name is rejected, an undeclared property is dropped, and a
+declared property that fails its validator rejects the whole event.
+
+| Event | Properties | Fired when |
+| --- | --- | --- |
+| `audio_preview_started` | `albumSlug`, `trackId` | Playback actually began — the engine reached `playing`. Once per track per preview session. |
+| `album_checkout_started` | `albumSlug` | The visitor pressed the full-album buy action. |
+| `track_checkout_started` | `albumSlug`, `selectedTrackCount` | The visitor pressed the buy action for a track selection. |
+| `contact_form_sent` | `inquiryType` | The server confirmed delivery, and the submission was not silently discarded as spam. |
+| `paid_download_requested` | `purchaseType` (`album`\|`track`) | A verified purchaser clicked a download. **Never dispatched — see above.** |
+| `outbound_streaming_clicked` | `service` | A published streaming link was clicked. |
+
+Beyond the per-property validators, **every string value** must also pass
+`isSensitiveValue`, which rejects anything carrying the shape of a secret or
+an identifier: Stripe object IDs (`cs_`, `price_`, `prod_`, `cus_`, …), email
+addresses, URLs, anything containing `/` or `\` (an R2 object key is
+`albums/<slug>/…`), file extensions, whitespace (a name or a message body),
+and anything over 64 characters.
+
+That second guard is what makes the privacy claim structural. The guarantee
+that a Session ID cannot reach a provider does not rest on every future call
+site passing the right thing — it rests on `cs_test_…` being
+*unrepresentable* in this layer regardless of which property it is smuggled
+into. `src/analytics/__tests__/events.test.ts` proves it for session IDs,
+price IDs, product IDs, customer IDs, webhook secrets, emails, object keys,
+signed URLs, Checkout URLs, filenames, visitor names, and message bodies.
+
+Outbound links send a **service**, never a URL: `classifyStreamingService`
+maps a link to one of seven fixed values from its host, with the label as a
+fallback, so no arbitrary destination and no tracking parameter can travel
+with the event. Only published streaming links are instrumented — there is no
+site-wide outbound-link tracker, and the footer's social links are not
+counted.
+
+#### Never sent, to any provider
+
+Visitor name, email, or message; Stripe Session, Price, Product, or Customer
+IDs; payment method; webhook data; R2 object keys; private filenames;
+presigned or Checkout URLs; Sanity private identifiers; authentication
+information; application-collected IP addresses; full query strings. No email
+is hashed, no application user ID is created, no cross-site identifier
+exists, no visitor is fingerprinted, no session is replayed, no form input is
+recorded, and no analytics identifier is ever put into commerce metadata.
+
+#### Deliberately not implemented
+
+- **`track_selection_changed`** — offered as optional. A checkbox is toggled
+  many times per visit, and the resulting event stream answers nothing
+  `track_checkout_started` does not answer better.
+- **GA4 ecommerce and revenue analytics** — no `purchase`, `add_to_cart`, or
+  `begin_checkout` ecommerce payloads, no `transaction_id`, `value`,
+  `items[]`, or transaction currency. The checkout-*start* events are
+  sufficient for V1. Purchase revenue should only ever be reported from a
+  server-authoritative source — the verified Stripe webhook — and a
+  client-side `purchase` event fired after a redirect is both duplicable and
+  forgeable. A later phase may add it properly.
+
+#### Provider dispatch
+
+- **Cloudflare** receives no custom events at all. Its product is aggregate
+  traffic; bending it into a behavioural event pipe would be using it for
+  something it is not for.
+- **Vercel Web Analytics** receives approved events whenever it is enabled,
+  through its own documented `window.va("event", …)` queue.
+- **GA4** receives approved events only while consent is `allowed`.
+
+`trackAnalyticsEvent` never throws and never returns a failure. It is called
+from handlers that start a Stripe Checkout, submit a contact message, and
+request a paid download; an analytics fault must be invisible to all three.
+Each step is individually guarded and a provider that throws is skipped
+without affecting the others. Nothing is queued: an event fired before a
+provider registered is dropped rather than replayed, because holding payloads
+in memory waiting for a provider that may never arrive is how analytics
+layers grow a buffer of user data.
+
+#### Why the contact event needs its own spam check
+
+`POST /api/contact` answers `200 {ok:true}` to a honeypot hit and to an
+implausibly fast submission — deliberately, because telling a bot which
+control caught it is free tuning information. That response is
+indistinguishable from a real delivery, so the browser cannot learn the
+difference from the server, and must not be given a way to: any difference
+the browser can observe, the bot can observe too.
+
+`isCountableContactConversion` therefore applies the *same two rules*
+locally, against values the browser already has. A real visitor never trips
+either. A bot gets the identical 200 and the identical UI, and is simply not
+counted. No contact semantics changed.
+
+### Content-Security-Policy
+
+Hosts are added **only for the providers a given build enables**. Nothing is
+allow-listed "just in case", no wildcard is introduced, and `'unsafe-eval'`
+remains development-only.
+
+| Provider | Added to the policy |
+| --- | --- |
+| Cloudflare | `script-src https://static.cloudflareinsights.com`; `connect-src https://cloudflareinsights.com` |
+| Vercel (both) | **Nothing.** Both scripts are served from this origin (`/_vercel/…`) and both report to same-origin endpoints — `'self'` already covers all four. |
+| GA4 | `script-src https://www.googletagmanager.com`; `connect-src` the two collect endpoints plus the tag host; `img-src https://www.google-analytics.com` for the pixel fallback |
+
+Deliberately absent for GA4: `doubleclick.net`, `googleadservices.com`,
+`googlesyndication.com`, and every other advertising endpoint. Those are what
+Google Signals, remarketing, and Ads conversion linking need — all of which
+this integration switches off. Their absence is a second, enforcing layer
+over that configuration: if an advertising feature were ever switched on by
+accident, the browser would block its requests.
+
+Studio is untouched. It has no CSP at all, deliberately (see the note in
+`next.config.ts`), and analytics does not run there.
+
+> **These values are read at build time.** Changing an analytics environment
+> variable requires a **rebuild**, not just a restart — otherwise the
+> provider's script will be blocked by a policy that predates it.
+
+### Performance
+
+- **Dependencies added: none.** Vercel serves both of its clients from the
+  deployment's own origin, and the npm packages are thin wrappers that inject
+  those same two script tags plus a queue shim. Doing it directly means
+  nothing to carry for a capability that may never be switched on, nothing in
+  the bundle when the flags are off, and no CSP change at all.
+- **Network requests with nothing configured: zero.**
+- **Fully enabled:** two third-party scripts (Cloudflare beacon, GA4 tag) and
+  two same-origin scripts, plus their beacons. Every one is `async` or
+  `defer`; a script inserted into a live document executes asynchronously
+  regardless, so none can block rendering or delay the LCP image.
+- **Before consent:** Cloudflare and both Vercel clients. **After "Allow
+  analytics":** GA4 additionally. **After "Essential only":** no change from
+  before consent — GA4 is never loaded.
+- **Static rendering is unchanged.** The same eight routes prerender with all
+  four providers enabled as with none; verified by building both ways.
+- **No Server Component became a Client Component.** One new client boundary
+  in the root layout (analytics), plus two small ones: the footer's
+  preferences button and the album page's streaming link.
+- **Motion is unchanged.** Analytics mounts outside `MotionProvider`, uses no
+  Motion wrapper, and animates nothing.
+
+### `pnpm analytics:diagnose`
+
+Read-only. Makes **no network request of any kind** — it cannot contact
+Cloudflare, Vercel, or Google, and cannot send a beacon or create anything.
+The site token and measurement ID are masked to their first and last four
+characters; no secret is read at all, since every variable involved is a
+`NEXT_PUBLIC_` value that already ships to the browser.
+
+It reports per-provider configured/enabled state, the shape validity of each
+identifier, the excluded route prefixes, whether query strings are
+sanitized, whether the event contract is closed, and one summary word:
+`ready`, `partial`, `disabled`, or `blocked`.
+
+It warns about: a Vercel capability not enabled; a malformed token or
+measurement ID; a missing production origin; and analytics switched on
+outside production. It **blocks** — the only non-zero exit — if a privacy
+guarantee fails, or if the Cloudflare Web Analytics token is byte-identical
+to an R2 credential, since that value is server-only and this one ships to
+every browser.
+
+The privacy checks are executable, not assertions about files: they run the
+real sanitizer against real hostile input and the real exclusion list against
+real paths, every time.
+
+### Launch preflight
+
+`pnpm launch:preflight` folds the same evaluation in. Analytics configuration
+is **never blocking** — a site with no analytics is a working, launchable
+site, and refusing to ship one over a missing measurement ID would be the
+gate misrepresenting its own importance. Unconfigured providers warn.
+
+The one exception is not about configuration: a confirmed privacy defect —
+the event layer accepting a Stripe Session ID, an email address, an object
+key, or a signed URL; the event contract no longer being closed; a sensitive
+route no longer excluded; a query string surviving sanitization; or a server
+credential published as the Web Analytics token — **blocks the launch**.
+
+The production summary line distinguishes each capability:
+
+```
+analyticsReadiness=disabled cloudflare=disabled vercelAnalytics=unavailable
+speedInsights=unavailable ga4=disabled consent=ready sensitiveRoutePrivacy=ready
+```
+
+### Environment variables
+
+See `.env.example` for the full annotated block. All are `NEXT_PUBLIC_` and
+all are public identifiers that grant nothing; none is a secret.
+
+```
+NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN=
+NEXT_PUBLIC_ENABLE_CLOUDFLARE_ANALYTICS=false
+
+NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=false
+NEXT_PUBLIC_ENABLE_VERCEL_SPEED_INSIGHTS=false
+
+NEXT_PUBLIC_GA_MEASUREMENT_ID=
+NEXT_PUBLIC_ENABLE_GOOGLE_ANALYTICS=false
+
+NEXT_PUBLIC_ANALYTICS_ALLOW_IN_DEVELOPMENT=
+```
+
+A provider runs only when its flag is exactly `true`, its identifier is
+present and shape-valid, **and** the runtime is production. The last variable
+is the escape hatch for the manual QA below; it has no effect under
+`NODE_ENV=test`, so the test suite can never emit analytics traffic.
+
+### Provider setup (manual, not yet done)
+
+Account ownership should ultimately belong to Andre and Renee or their
+business, with developer access granted separately — the same principle as
+the Stripe, Cloudflare, and Resend accounts in the launch checklist.
+
+**Cloudflare Web Analytics**
+
+1. Sign in to the Cloudflare dashboard.
+2. Go to **Analytics & Logs → Web Analytics**.
+3. **Add a site**, entering the production hostname.
+4. Choose the **JS beacon** integration. Cloudflare DNS proxying is *not*
+   required and should not be set up for this.
+5. Copy the **site token** (32 hex characters).
+6. Set `NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN` and
+   `NEXT_PUBLIC_ENABLE_CLOUDFLARE_ANALYTICS=true` in the production
+   environment. Never paste an R2 credential or a Cloudflare API token here.
+7. **Redeploy** — the CSP is built at build time.
+8. Visit the production site, then confirm the page view appears in the Web
+   Analytics dashboard (allow a few minutes).
+
+**Vercel**
+
+1. Open the **production** Vercel project.
+2. Confirm the account and plan are appropriate for a commercial site.
+   Hobby is not. **Do not upgrade a plan as part of this step** — that is the
+   owners' commercial decision.
+3. If Web Analytics is available and wanted: enable it in the project's
+   **Analytics** tab.
+4. If Speed Insights is available and wanted: enable it in the project's
+   **Speed Insights** tab. It is a separate toggle.
+5. Set only the flags for what you actually enabled, and redeploy.
+6. Confirm data appears in the corresponding tab after real traffic.
+
+**Google Analytics 4**
+
+1. Use (or create) a Google Analytics account **owned by Andre and Renee or
+   their business**.
+2. Create a **GA4 property**.
+3. Create **one web data stream** for the production hostname.
+4. Copy the **`G-XXXXXXX` measurement ID**.
+5. Do **not** link Google Ads.
+6. Do **not** enable user-provided data, enhanced conversions, or Google
+   Signals.
+7. Set `NEXT_PUBLIC_GA_MEASUREMENT_ID` and
+   `NEXT_PUBLIC_ENABLE_GOOGLE_ANALYTICS=true` in the production environment,
+   and redeploy.
+8. Verify the consent behaviour below.
+9. With analytics allowed, confirm navigation appears in **Reports →
+   Realtime**.
+10. With "Essential only", confirm **no** GA traffic is sent.
+
+### Manual analytics QA
+
+Not yet performed — no analytics provider is configured for any environment,
+and there is no production deployment. Run this once the accounts above
+exist. To do it locally, set `NEXT_PUBLIC_ANALYTICS_ALLOW_IN_DEVELOPMENT=true`
+and **unset it afterwards**; with it on, your browser sends real beacons to
+real properties.
+
+Open DevTools with the **Network** tab filtered to `Fetch/XHR, JS, Img` and
+the **Application → Storage** panel to hand.
+
+**Before any choice**
+
+1. Load the home page. In Network, confirm `beacon.min.js` (Cloudflare) and
+   `/_vercel/insights/script.js` load if those are enabled.
+2. Confirm **no** request to `googletagmanager.com`.
+3. In Application → Cookies, confirm there is **no** `_ga` or `_ga_*` cookie.
+4. In Application → Local Storage, confirm the only site key is
+   `beeka.analytics-consent`, and that it is absent until you choose.
+5. Confirm the banner is readable, both buttons are reachable by <kbd>Tab</kbd>
+   and activate with <kbd>Enter</kbd> and <kbd>Space</kbd>, and the page
+   behind it scrolls and works normally.
+
+**After "Allow analytics"**
+
+6. Confirm `gtag/js?id=G-…` now loads.
+7. Confirm `_ga` cookies appear.
+8. Navigate to another page **client-side** (a nav link) and confirm one
+   `page_view` per navigation in the `collect` requests — then reload and
+   confirm one more, not two.
+9. Open a `collect` request's payload. Confirm `dl`/`page_location` is
+   origin + path with **no** query string.
+10. In GA4 **Realtime**, confirm the pages appear.
+
+**After "Essential only"** (reopen from the footer)
+
+11. Confirm no further `collect` requests are sent.
+12. Reload and confirm `gtag/js` does **not** load at all.
+13. Confirm the site behaves identically: audio plays, checkout starts,
+    contact submits, downloads work.
+
+**Each event, with analytics allowed**
+
+14. Play a preview → one `audio_preview_started`. Pause and resume → **no**
+    second one. Let it play on → no repeats from progress updates.
+15. Press **Buy Album** → one `album_checkout_started` before the redirect.
+    Cancel back → no duplicate.
+16. Select two tracks, press **Buy 2 tracks** → one `track_checkout_started`
+    with `selectedTrackCount: 2`.
+17. Submit the contact form successfully → one `contact_form_sent` with only
+    `inquiryType`.
+18. Click a streaming link → one `outbound_streaming_clicked` with a service
+    name, **not** a URL.
+19. Complete a test purchase, land on `/purchase/success`, click **Download**
+    → confirm **no** analytics request of any kind is made from that page.
+
+**Sensitive pages, explicitly**
+
+20. Load `/purchase/success?session_id=cs_test_…`: confirm **no** analytics
+    script loads and **no** beacon is sent.
+21. Load `/studio` and `/design-system`: same.
+
+**Inspect the payloads**
+
+22. Across every request above, search the payloads for `session_id`,
+    `cs_test`, `price_`, `prod_`, your email address, your name, the message
+    you typed, `.zip`, `.flac`, `albums/`, and `X-Amz-Signature`. None should
+    appear anywhere.
+
+### Future work
+
+Server-authoritative purchase analytics — reporting verified revenue from the
+Stripe webhook rather than from a client redirect — is the natural next step
+if the owners want it. It is deliberately not V1: see "Deliberately not
+implemented" above.
+
 ## Current integration status
 
 - The public UI (all routes above) is complete and reads through
@@ -2772,6 +3344,10 @@ still throws, which is correct for the Studio. Covered by
   whenever Sanity is unconfigured, empty, or unreachable.
 - Search, sharing, and indexing behaviour is complete — see
   [Search, sharing, and indexing](#search-sharing-and-indexing-phase-10).
+- The analytics layer is complete and **entirely switched off** — see
+  [Analytics](#analytics-phase-13). Turning it on is an accounts-and-
+  environment step (Cloudflare Web Analytics, a client-owned GA4 property,
+  and a decision about the Vercel plan), not an engineering one.
 - What remains before launch is **content and accounts**, not engineering:
   see [Owner handoff](#owner-handoff) and
   [Real content still required from Andre and Renee](#real-content-still-required-from-andre-and-renee).
@@ -2824,7 +3400,13 @@ Not implemented, and explicitly out of scope for the current phase:
 - CAPTCHA / Turnstile on the contact form — not justified without a measured
   abuse problem
 - Authentication
-- Analytics (including contact analytics), newsletter signup, SMS, live chat
+- Newsletter signup, SMS, live chat
+- GA4 ecommerce and revenue analytics — no `purchase`, `add_to_cart`, or
+  `begin_checkout` payloads, no `transaction_id`, `value`, `items[]`, or
+  transaction currency. The checkout-*start* events are V1; verified revenue
+  belongs to a server-authoritative phase driven by the Stripe webhook. See
+  [Analytics](#analytics-phase-13).
+- Session replay, heatmaps, and any paid analytics product
 
 ### Known limitations
 
@@ -2881,6 +3463,7 @@ pnpm audio:diagnose -- check  # adds bounded read-only HEAD probes of each previ
 pnpm audio:test-clip          # generate a harmless local test clip (git-ignored)
 pnpm contact:diagnose         # contact-delivery configuration report — read-only, no network
 pnpm contact:diagnose -- --send-test  # sends ONE real test email to the configured recipient
+pnpm analytics:diagnose       # analytics provider/consent/privacy report — read-only, no network
 pnpm content:preflight -- development # content-readiness audit, development expectations
 pnpm content:preflight -- production  # content-readiness audit, launch expectations (BLOCKED today)
 pnpm launch:preflight -- test         # master launch gate, test expectations
@@ -3252,7 +3835,14 @@ codebase except where noted.
     copy.
 27. Document support and refund procedure (where a customer with a failed
     download or a payment issue should go — likely `/contact`).
-28. Merge and push only after final approval.
+28. Set up analytics, if the owners want it — all optional, none blocking.
+    Register the production hostname in Cloudflare Web Analytics; decide with
+    the owners whether the Vercel plan justifies Web Analytics and Speed
+    Insights; create a client-owned GA4 property and web data stream. Add the
+    resulting `NEXT_PUBLIC_` values and **redeploy** (the CSP is built at
+    build time), then run `pnpm analytics:diagnose` and the manual DevTools
+    QA. Full steps: [Analytics](#analytics-phase-13).
+29. Merge and push only after final approval.
 
 ## Current production blockers
 

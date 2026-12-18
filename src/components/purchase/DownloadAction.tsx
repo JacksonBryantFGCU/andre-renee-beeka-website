@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import { Button } from "@/components/ui/Button";
 
 type Status = "idle" | "pending" | "error";
@@ -23,6 +24,19 @@ export function DownloadAction({ sessionId }: { sessionId: string }) {
   async function handleDownload() {
     if (status === "pending") return;
     setStatus("pending");
+
+    // A verified purchaser asked for their album download. The payload is one
+    // enum value — never the Session ID, the filename, the object key, or the
+    // presigned URL, none of which this component even holds at this point.
+    //
+    // NOTE: this event does not currently reach any provider, and that is
+    // correct rather than broken. `/purchase/**` is excluded from analytics
+    // entirely (see `src/analytics/routes.ts`), because its URL carries a
+    // Stripe Session ID and excluding the route is stronger than trusting
+    // every provider to ignore a query string. The call site stays because
+    // this is where the event belongs the day that policy is revisited with a
+    // Session-ID-free return URL. `pnpm analytics:diagnose` reports it.
+    trackAnalyticsEvent("paid_download_requested", { purchaseType: "album" });
 
     try {
       const response = await fetch("/api/download", {

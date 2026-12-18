@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PurchasePanel } from "@/components/album/PurchasePanel";
 import { AlbumCardMini } from "@/components/album/AlbumCardMini";
+import { StreamingLink } from "@/components/album/StreamingLink";
 import { TrackList } from "@/components/album/TrackList";
 import { Container } from "@/components/layout/Container";
 import { Section } from "@/components/layout/Section";
@@ -203,16 +204,11 @@ export default async function AlbumPage({
                 {album.streaming.map((link) => (
                   <li key={link.label}>
                     {link.href ? (
-                      <a
+                      <StreamingLink
                         className="inline-block border border-sand px-[17px] py-[11px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap text-ink uppercase transition-colors duration-200 hover:border-ink"
                         href={link.href}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        {link.label}
-                        <span aria-hidden="true"> ↗</span>
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
+                        label={link.label}
+                      />
                     ) : (
                       <span className="inline-block border border-sand px-[17px] py-[11px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap text-graphite uppercase">
                         {link.label}
@@ -243,6 +239,7 @@ export default async function AlbumPage({
                     : `${plannedPreviews} previews planned`}
                 </Meta>
                 <TrackList
+                  albumSlug={album.slug}
                   featuredTrackId={album.featuredPreviewTrackId}
                   tracks={album.tracks}
                 />

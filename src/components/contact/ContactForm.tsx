@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { trackAnalyticsEvent } from "@/analytics/track";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import {
+  isCountableContactConversion,
   mapSubmissionResponse,
   resolveInquiryType,
   validateContactFormValues,
@@ -112,6 +114,9 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
 
     setState({ phase: "submitting" });
 
+    const inquiryType = resolveInquiryType(values.inquiryType, DEFAULT_CONTACT_INQUIRY_TYPE);
+    const honeypotValue = String(data.get("companyWebsite") ?? "");
+
     let outcome: ContactSubmissionOutcome;
     try {
       const response = await fetch("/api/contact", {
@@ -120,11 +125,11 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
         body: JSON.stringify({
           name: values.name.trim(),
           email: values.email.trim(),
-          inquiryType: resolveInquiryType(values.inquiryType, DEFAULT_CONTACT_INQUIRY_TYPE),
+          inquiryType,
           message: values.message,
           consent: true,
           // Honeypot: submitted deliberately, and empty for any real visitor.
-          companyWebsite: String(data.get("companyWebsite") ?? ""),
+          companyWebsite: honeypotValue,
           ...(formStartedAt.current !== null ? { formStartedAt: formStartedAt.current } : {}),
         }),
       });
@@ -137,6 +142,20 @@ export function ContactForm({ fallbackEmail }: ContactFormProps) {
     }
 
     if (outcome.status === "success") {
+      // Only counted when the server confirmed delivery AND this submission
+      // was not one the server silently discarded as spam — see
+      // `isCountableContactConversion` for why the browser has to make that
+      // second judgement itself. The event carries the inquiry type and
+      // nothing else: no name, no address, no message, no request identifier.
+      if (
+        isCountableContactConversion({
+          companyWebsite: honeypotValue,
+          formStartedAt: formStartedAt.current,
+        })
+      ) {
+        trackAnalyticsEvent("contact_form_sent", { inquiryType });
+      }
+
       setErrors({});
       setState({ phase: "success" });
       // Only a confirmed send clears what the visitor typed.
