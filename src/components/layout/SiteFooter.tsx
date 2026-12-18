@@ -25,7 +25,14 @@ export function SiteFooter({
   settings = placeholderSiteSettings,
   socialLinks = placeholderSocialLinks,
   navigation,
+  showAnalyticsPreferences = true,
 }: {
+  /**
+   * Whether to show the "Analytics preferences" link. The root layout passes
+   * false while every analytics provider is switched off, so a site with no
+   * analytics shows nothing about analytics.
+   */
+  showAnalyticsPreferences?: boolean;
   /** Column headings and links — editable in Studio → Pages → Menus & 404 page. */
   navigation?: {
     exploreHeading: string;
@@ -129,7 +136,9 @@ export function SiteFooter({
           <p className="m-0 text-[16px] leading-[1.7] text-smoke">
             {settings.legalNotice} {settings.copyright}
           </p>
-          <AnalyticsPreferencesButton className="cursor-pointer border-0 bg-transparent p-0 text-[16px] text-smoke underline underline-offset-[3px] hover:text-signal-teal" />
+          {showAnalyticsPreferences ? (
+            <AnalyticsPreferencesButton className="cursor-pointer border-0 bg-transparent p-0 text-[16px] text-smoke underline underline-offset-[3px] hover:text-signal-teal" />
+          ) : null}
         </div>
       </Container>
     </Tag>

@@ -7,14 +7,12 @@ import { openAnalyticsPreferences } from "./consent";
  *
  * A visitor who declined — or who allowed and changed their mind — needs a way
  * back. This is it: one plain text button in the footer's legal line, styled
- * like the legal text around it rather than as a call to action, and rendered
- * unconditionally so its position never moves.
+ * like the legal text around it rather than as a call to action.
  *
- * It renders even when no consent-gated provider is configured. That is
- * deliberate: the control describes a promise the site keeps regardless of
- * which providers happen to be switched on for a given deployment, and a
- * footer link that appears and disappears with an environment variable would
- * be worse than one that always works.
+ * The footer shows it whenever at least one analytics provider is switched
+ * on, consent-gated or not, so the control's position stays the same across
+ * those deployments. With every provider off the footer leaves it out: the
+ * site then shows nothing about analytics at all.
  */
 export function AnalyticsPreferencesButton({ className }: { className?: string }) {
   return (
