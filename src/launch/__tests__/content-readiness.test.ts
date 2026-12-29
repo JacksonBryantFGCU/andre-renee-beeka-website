@@ -379,10 +379,9 @@ describe("evaluateGalleryReadiness", () => {
       id: "performance",
       name: "Performance",
       images: [
-        { id: "g1", wide: false, media: placeholderCover },
+        { id: "g1", media: placeholderCover },
         {
           id: "g2",
-          wide: false,
           media: { kind: "image", src: "https://cdn.sanity.io/i.jpg", alt: "", ratio: "4/5", credit: "A Photographer" },
         },
       ],

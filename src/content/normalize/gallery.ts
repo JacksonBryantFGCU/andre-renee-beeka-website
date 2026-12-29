@@ -1,5 +1,6 @@
 import type { GalleryCollection, GalleryImage } from "@/data/types";
 import type { GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT } from "@/sanity/types";
+import { sanityImageAspect } from "@/sanity/lib/image";
 import { toMediaAsset } from "./shared";
 
 type SanityGalleryImage = GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT[number];
@@ -14,9 +15,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   albumArtwork: "Album Artwork",
 };
 
-/** Wide grid tiles are a display heuristic based on the photo's aspect ratio. */
-const WIDE_ASPECT_RATIOS = new Set(["16:9", "3:2"]);
-
 /** Fixed display order for gallery categories, per the approved design — not alphabetical or query order. */
 const CATEGORY_ORDER = [
   "performance",
@@ -29,16 +27,26 @@ const CATEGORY_ORDER = [
 ];
 
 export function normalizeGalleryImage(sanity: SanityGalleryImage): GalleryImage {
+  const isVideo = sanity.mediaType === "video";
+  const media = toMediaAsset(sanity.image, sanity.altText, {
+    treatment: "neutral",
+    ratio: "4/5",
+    fallbackLabel:
+      (isVideo && sanity.altText) || sanity.title || (isVideo ? "Gallery video" : "Gallery photo"),
+    caption: sanity.caption ?? undefined,
+    credit: sanity.credit || sanity.photographer || undefined,
+  });
+  // The shape comes from the uploaded file itself, never from an editor's
+  // choice, so a frame always fits what is in it.
+  const aspect = media.kind === "image" ? sanityImageAspect(sanity.image) : undefined;
+
   return {
     id: sanity.slug || sanity._id,
-    wide: WIDE_ASPECT_RATIOS.has(sanity.aspectRatio ?? ""),
-    media: toMediaAsset(sanity.image, sanity.altText, {
-      treatment: "neutral",
-      ratio: "4/5",
-      fallbackLabel: sanity.title ?? "Gallery photo",
-      caption: sanity.caption ?? undefined,
-      credit: sanity.credit || sanity.photographer || undefined,
-    }),
+    media,
+    // Until the browser has measured a video with no cover image, assume the
+    // most common video shape.
+    aspect: aspect ?? (isVideo ? 16 / 9 : undefined),
+    ...(isVideo && sanity.videoUrl ? { video: { src: sanity.videoUrl } } : {}),
   };
 }
 

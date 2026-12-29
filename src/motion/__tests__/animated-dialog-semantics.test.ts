@@ -23,7 +23,6 @@ const read = (relativePath: string) =>
 function image(id: string): GalleryImage {
   return {
     id,
-    wide: false,
     media: {
       kind: "placeholder",
       label: `Photograph ${id}`,

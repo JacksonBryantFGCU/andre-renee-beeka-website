@@ -289,11 +289,19 @@ export interface Collaboration extends Verifiable {
 /* Gallery                                                                     */
 /* -------------------------------------------------------------------------- */
 
+export interface GalleryVideoSource {
+  /** Public URL of the uploaded file. */
+  src: string;
+}
+
+/** One gallery item: a photograph, or a video when `video` is set. */
 export interface GalleryImage {
   id: string;
+  /** The photograph. For a video, its cover image, or a placeholder if it has none. */
   media: MediaAsset;
-  /** Whether the tile spans two grid columns. */
-  wide: boolean;
+  /** True width ÷ height, when known. Otherwise `media.ratio` applies. */
+  aspect?: number;
+  video?: GalleryVideoSource;
 }
 
 export interface GalleryCollection {
