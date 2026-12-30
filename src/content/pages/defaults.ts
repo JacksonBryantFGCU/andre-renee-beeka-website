@@ -115,7 +115,6 @@ export const pressPageDefaults = {
 export const siteNavigationDefaults = {
   header: {
     links: primaryNav.map((item): NavItem => ({ ...item })),
-    shopLabel: "Shop Albums",
   },
   footer: {
     exploreHeading: "Explore",

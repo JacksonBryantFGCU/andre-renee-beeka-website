@@ -28,7 +28,6 @@ export type SiteNavigation = {
       _type: "linksItem";
       _key: string;
     }>;
-    shopLabel?: string;
   };
   footer?: {
     exploreHeading?: string;
@@ -389,6 +388,13 @@ export type Collaboration = {
     | "collaboratedWith"
     | "other";
   relationshipDescription?: string;
+  bio?: string;
+  articleLinks?: Array<{
+    title?: string;
+    url?: string;
+    _type: "articleLink";
+    _key: string;
+  }>;
   article?: string;
   articleUrl?: string;
   image?: {
@@ -1658,7 +1664,7 @@ export type PRESS_ENTRY_BY_SLUG_QUERY_RESULT = {
 
 // Source: src/sanity/lib/queries.ts
 // Variable: COLLABORATIONS_QUERY
-// Query: *[_type == "collaboration"] | order(displayOrder asc) {  _id,  name,  "slug": slug.current,  eraLabel,  startYear,  endYear,  relationshipType,  relationshipDescription,  article,  articleUrl,  image { asset, hotspot, crop },  imageAlt,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "collaboration"] | order(displayOrder asc) {  _id,  name,  "slug": slug.current,  eraLabel,  startYear,  endYear,  relationshipType,  relationshipDescription,  bio,  article,  articleLinks[]{ title, url },  articleUrl,  image { asset, hotspot, crop },  imageAlt,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
 export type COLLABORATIONS_QUERY_RESULT = Array<{
   _id: string;
   name: string | null;
@@ -1676,7 +1682,12 @@ export type COLLABORATIONS_QUERY_RESULT = Array<{
     | "unconfirmed"
     | null;
   relationshipDescription: string | null;
+  bio: string | null;
   article: string | null;
+  articleLinks: Array<{
+    title: string | null;
+    url: string | null;
+  }> | null;
   articleUrl: string | null;
   image: {
     asset: SanityImageAssetReference | null;

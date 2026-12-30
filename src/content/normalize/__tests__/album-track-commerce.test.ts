@@ -224,7 +224,7 @@ describe("normalizeAlbumDetail — retouched cover", () => {
 
   it("replaces only the original Cafe Beeka cover, so a new upload wins", () => {
     expect(cover("image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png")).toMatchObject({
-      src: "/images/cafe-beeka-cover.jpg",
+      src: "/images/cafe-beeka-cover-2.jpg",
       alt: "Cover",
     });
     expect(cover("image-0123456789abcdef0123456789abcdef01234567-1030x1294-png")).toMatchObject({

@@ -25,13 +25,11 @@ const FOCUSABLE =
 function MenuPanel({
   items,
   siteName,
-  shopHref,
   onClose,
   panelRef,
 }: {
   items: NavItem[];
   siteName: string;
-  shopHref: string;
   onClose: () => void;
   panelRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -89,22 +87,6 @@ function MenuPanel({
           </StaggerItem>
         ))}
       </Stagger>
-
-      <Stagger
-        className="mt-[28px]"
-        delayChildren={0.04 + items.length * stagger.tight}
-        onMount
-      >
-        <StaggerItem>
-          <Link
-            className="flex items-center justify-center border border-cream bg-cream p-[18px] text-[16px] font-semibold text-amp-black transition-[background-color,transform] duration-200 hover:bg-sleeve active:translate-y-px"
-            href={shopHref}
-            onClick={onClose}
-          >
-            Shop Albums
-          </Link>
-        </StaggerItem>
-      </Stagger>
     </m.div>
   );
 }
@@ -124,11 +106,9 @@ function MenuPanel({
 export function MobileMenu({
   items,
   siteName,
-  shopHref,
 }: {
   items: NavItem[];
   siteName: string;
-  shopHref: string;
 }) {
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -217,7 +197,6 @@ export function MobileMenu({
             items={items}
             onClose={close}
             panelRef={panelRef}
-            shopHref={shopHref}
             siteName={siteName}
           />
         ) : null}

@@ -30,7 +30,7 @@ do not read from Sanity yet** — every page still imports from
 | `/` | Homepage: hero, featured release (its cover flips to list contributors), photo strip, press preview |
 | `/albums` | Album catalog grid |
 | `/albums/[slug]` | Album detail: artwork, format/quantity selection, track list, credits, related albums. Availability states: `available` (with or without a donation cause), `soldOut`, `comingSoon`; unknown slugs render the album `not-found` page |
-| `/artists` | Musicians Andre and Renee have worked with, each with a photo and an article (Studio → Artists) |
+| `/artists` | Musicians Andre and Renee have worked with, each with a photo, a bio, and articles (Studio → Artists) |
 | `/gallery` | Photograph and video collections with sticky category tabs and a keyboard-accessible lightbox |
 | `/press` | Press and story listing |
 | `/design-system` | Internal reference for tokens/components. `noindex`, not linked from public nav |

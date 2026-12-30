@@ -1,4 +1,4 @@
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
 
 /**
  * Musicians on the Artists page. These name real public figures and default to
@@ -11,6 +11,7 @@ export const collaboration = defineType({
   type: "document",
   groups: [
     { name: "basics", title: "Basics" },
+    { name: "story", title: "Bio & articles" },
     { name: "advanced", title: "Advanced" },
   ],
   fields: [
@@ -90,26 +91,64 @@ export const collaboration = defineType({
       rows: 2,
     }),
     defineField({
+      name: "bio",
+      title: "Bio",
+      group: "story",
+      description: "Text about this artist, shown under their name. Leave an empty line between paragraphs.",
+      type: "text",
+      rows: 10,
+    }),
+    defineField({
+      name: "articleLinks",
+      title: "Article links",
+      group: "story",
+      description: "Links to articles on other websites. Add as many as you like and drag to reorder.",
+      type: "array",
+      of: [
+        defineArrayMember({
+          type: "object",
+          name: "articleLink",
+          fields: [
+            defineField({
+              name: "title",
+              title: "Title",
+              type: "string",
+              description: "What visitors click, e.g. the headline. If empty, the site shows \"Read the full article\".",
+            }),
+            defineField({
+              name: "url",
+              title: "Web address",
+              type: "url",
+              validation: (rule) => rule.required().uri({ scheme: ["http", "https"] }),
+            }),
+          ],
+          preview: { select: { title: "title", subtitle: "url" } },
+        }),
+      ],
+    }),
+    defineField({
       name: "article",
-      title: "Article",
-      group: "basics",
-      description: "The article about Beeka and this artist. Leave an empty line between paragraphs.",
+      title: "Full article",
+      group: "story",
+      description:
+        "Optional. An article to publish on this site. It opens when visitors click \"Read the article\". Leave an empty line between paragraphs.",
       type: "text",
       rows: 14,
     }),
+    // Replaced by `articleLinks`. Still shown, and still read by the site, for
+    // an entry that already has one.
     defineField({
       name: "articleUrl",
-      title: "Article link",
-      group: "basics",
-      description: "Optional. If the article is on another website, paste its address here.",
+      title: "Article link (old field)",
+      group: "story",
       type: "url",
-      validation: (rule) => rule.uri({ scheme: ["http", "https"] }),
+      hidden: ({ value }) => !value,
     }),
     defineField({
       name: "image",
       title: "Photo",
       group: "basics",
-      description: "A photo of Andre or Renee with this artist.",
+      description: "The photo shown beside this artist.",
       type: "image",
       options: { hotspot: true },
     }),

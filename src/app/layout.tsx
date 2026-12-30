@@ -97,7 +97,6 @@ export default async function RootLayout({
           <SiteHeader
             links={navigation.header.links}
             settings={site.settings}
-            shopLabel={navigation.header.shopLabel}
           />
           <main className="flex-1" id="main-content">
             {children}
