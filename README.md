@@ -33,7 +33,7 @@ do not read from Sanity yet** — every page still imports from
 | `/albums` | Album catalog grid |
 | `/albums/[slug]` | Album detail: artwork, format/quantity selection, track list, credits, related albums. Availability states: `available` (with or without a donation cause), `soldOut`, `comingSoon`; unknown slugs render the album `not-found` page |
 | `/across-the-years` | Collaboration history timeline (unverified, clearly marked) |
-| `/gallery` | Photograph collections with sticky category tabs and a keyboard-accessible lightbox |
+| `/gallery` | Photograph and video collections with sticky category tabs and a keyboard-accessible lightbox |
 | `/press` | Press and story listing |
 | `/contact` | Contact form — delivers by email, see [Contact form architecture](#contact-form-architecture) |
 | `/design-system` | Internal reference for tokens/components. `noindex`, not linked from public nav |
@@ -354,6 +354,13 @@ image counter is in an `aria-live` region, and focus returns to the
 thumbnail that opened the viewer on close. Body scroll is locked while it's
 open.
 
+The grid uses justified rows (`src/components/gallery/justified-layout.ts`):
+each photo keeps the shape of its uploaded file (after any Studio crop) and
+every row fills the page width, so no shape can leave a hole. An item with
+`mediaType: "video"` shows a play badge and opens as a player in the same
+viewer. Sanity does not record video dimensions, so the browser reads them from
+the file. Featured videos are not used in the home page photo strip.
+
 ### Unverified-content requirements
 
 - Collaboration history (`/across-the-years`), pricing, and donation terms
@@ -431,7 +438,7 @@ Documents (`src/sanity/schemaTypes/documents/`):
 | `artistProfile` | Andre, Renee, or Duo profile — bio, portrait, featured quote. |
 | `album` | A release — formats, tracks, credits, purchase links, donation commitment. |
 | `collaboration` | An "Across the Years" entry. Defaults to `unconfirmed`. |
-| `galleryImage` | A single photo with category, aspect ratio, and treatment. |
+| `galleryImage` | A single gallery photo or uploaded video (`mediaType`), with category and credit. |
 | `pressEntry` | An internally authored story or an externally published press mention. |
 
 Reusable objects (`src/sanity/schemaTypes/objects/`): `verification`, `seo`,
@@ -491,8 +498,9 @@ its `verification` field says.
   `relationshipType` defaults to `unconfirmed` — leave it there until the
   artists confirm the specific relationship, dates, and any restrictions.
   Nothing in this document type should ever imply endorsement on its own.
-- **Add gallery images and credits**: Studio → Gallery → Create. `altText`
-  is required; `photographer`/`credit` are optional but should be filled in
+- **Add gallery photos, videos and credits**: Studio → Gallery → Create, then
+  choose Photo or Video. Videos are uploaded MP4 or WebM files; a cover image is
+  optional. `altText` is required; `photographer`/`credit` are optional but should be filled in
   whenever known.
 - **Add external press**: Studio → Press & Stories → Create, entry type
   `Press`/`Review`/`Interview`/`News`, set `publicationName` and

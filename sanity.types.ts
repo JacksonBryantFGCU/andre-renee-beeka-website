@@ -15,11 +15,371 @@
 export declare const internalGroqTypeReferenceTo: unique symbol;
 
 // Source: schema.json
+export type SiteNavigation = {
+  _id: string;
+  _type: "siteNavigation";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  header?: {
+    links?: Array<{
+      label?: string;
+      href?: string;
+      _type: "linksItem";
+      _key: string;
+    }>;
+    shopLabel?: string;
+  };
+  footer?: {
+    exploreHeading?: string;
+    exploreLinks?: Array<{
+      label?: string;
+      href?: string;
+      _type: "exploreLinksItem";
+      _key: string;
+    }>;
+    detailsHeading?: string;
+    detailLinks?: Array<{
+      label?: string;
+      _type: "detailLinksItem";
+      _key: string;
+    }>;
+  };
+  notFound?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    primaryCta?: {
+      label?: string;
+      href?: string;
+    };
+    secondaryCta?: {
+      label?: string;
+      href?: string;
+    };
+  };
+};
+
+export type ContactPage = {
+  _id: string;
+  _type: "contactPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    title?: string;
+    body?: string;
+  };
+  support?: {
+    buyTitle?: string;
+    buyBody?: string;
+    buyButton?: {
+      label?: string;
+      href?: string;
+    };
+    listenTitle?: string;
+    listenBody?: string;
+    showsTitle?: string;
+    showsBody?: string;
+    showsStatus?: string;
+  };
+  musicWithPurpose?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    note?: string;
+  };
+  form?: {
+    heading?: string;
+    body?: string;
+    privacyNote?: string;
+    labels?: {
+      topic?: string;
+      name?: string;
+      email?: string;
+      message?: string;
+      consent?: string;
+      submit?: string;
+      submitting?: string;
+    };
+    status?: {
+      submitting?: string;
+      successHeading?: string;
+      successBody?: string;
+      errorHeading?: string;
+      errors?: {
+        validation?: string;
+        rateLimited?: string;
+        deliveryUnavailable?: string;
+        deliveryFailed?: string;
+        network?: string;
+        unexpected?: string;
+      };
+    };
+  };
+  seo?: {
+    description?: string;
+  };
+};
+
+export type PressPage = {
+  _id: string;
+  _type: "pressPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    note?: string;
+  };
+  cards?: {
+    unavailableLabel?: string;
+  };
+};
+
+export type GalleryPage = {
+  _id: string;
+  _type: "galleryPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    navLabel?: string;
+    lightboxHint?: string;
+  };
+  seo?: {
+    description?: string;
+  };
+};
+
+export type YearsPage = {
+  _id: string;
+  _type: "yearsPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    media?: PageMedia;
+  };
+  archive?: {
+    title?: string;
+    status?: string;
+    pendingLabel?: string;
+    editorialNote?: string;
+  };
+  roadCase?: {
+    title?: string;
+    subtitle?: string;
+    images?: Array<
+      {
+        _key: string;
+      } & PageMedia
+    >;
+  };
+  seo?: {
+    description?: string;
+  };
+};
+
 export type SanityImageAssetReference = {
   _ref: string;
   _type: "reference";
   _weak?: boolean;
   [internalGroqTypeReferenceTo]?: "sanity.imageAsset";
+};
+
+export type PageMedia = {
+  _type: "pageMedia";
+  image?: {
+    asset?: SanityImageAssetReference;
+    media?: unknown;
+    hotspot?: SanityImageHotspot;
+    crop?: SanityImageCrop;
+    _type: "image";
+  };
+  alt?: string;
+  caption?: string;
+  credit?: string;
+};
+
+export type MusicPage = {
+  _id: string;
+  _type: "musicPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  catalog?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    shippingNote?: string;
+    viewLabel?: string;
+  };
+  albumPage?: {
+    coverNote?: string;
+    listenElsewhere?: string;
+    tracksHeading?: string;
+    tracksPending?: string;
+    linerNotesHeading?: string;
+    linerNotesPending?: string;
+    writtenBy?: string;
+    producedBy?: string;
+    engineeredBy?: string;
+    band?: string;
+    creditsPending?: string;
+    relatedHeading?: string;
+  };
+};
+
+export type AboutPage = {
+  _id: string;
+  _type: "aboutPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    eyebrow?: string;
+    headline?: string;
+    lede?: string;
+    media?: PageMedia;
+  };
+  biography?: {
+    heading?: string;
+    note?: string;
+    paragraphs?: Array<string>;
+    roleNote?: string;
+  };
+  press?: {
+    title?: string;
+    note?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+    unavailableLabel?: string;
+  };
+  seo?: {
+    description?: string;
+  };
+};
+
+export type HomePage = {
+  _id: string;
+  _type: "homePage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  sections?: Array<{
+    section?:
+      | "hero"
+      | "featuredRelease"
+      | "listen"
+      | "partnership"
+      | "acrossTheYears"
+      | "contactSheet"
+      | "press"
+      | "stayConnected";
+    _type: "homeSection";
+    _key: string;
+  }>;
+  hero?: {
+    eyebrow?: string;
+    headline?: string;
+    lede?: string;
+    primaryCta?: {
+      label?: string;
+      href?: string;
+    };
+    secondaryCta?: {
+      label?: string;
+      href?: string;
+    };
+    stats?: Array<{
+      label?: string;
+      value?: string;
+      _type: "statsItem";
+      _key: string;
+    }>;
+    media?: PageMedia;
+  };
+  featuredRelease?: {
+    eyebrow?: string;
+    description?: string;
+    artworkCaption?: string;
+    buyLabel?: string;
+    viewLabel?: string;
+  };
+  listen?: {
+    eyebrow?: string;
+    title?: string;
+    note?: string;
+  };
+  partnership?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+    media?: Array<
+      {
+        _key: string;
+      } & PageMedia
+    >;
+  };
+  acrossTheYears?: {
+    eyebrow?: string;
+    title?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+    pendingLabel?: string;
+    disclaimer?: string;
+  };
+  contactSheet?: {
+    eyebrow?: string;
+    title?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+    caption?: string;
+    media?: Array<
+      {
+        _key: string;
+      } & PageMedia
+    >;
+  };
+  press?: {
+    title?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+  };
+  stayConnected?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+    primaryCta?: {
+      label?: string;
+      href?: string;
+    };
+    secondaryCta?: {
+      label?: string;
+      href?: string;
+    };
+  };
 };
 
 export type AlbumReference = {
@@ -120,14 +480,27 @@ export type Slug = {
   source?: string;
 };
 
+export type SanityFileAssetReference = {
+  _ref: string;
+  _type: "reference";
+  _weak?: boolean;
+  [internalGroqTypeReferenceTo]?: "sanity.fileAsset";
+};
+
 export type GalleryImage = {
   _id: string;
   _type: "galleryImage";
   _createdAt: string;
   _updatedAt: string;
   _rev: string;
+  mediaType?: "photo" | "video";
   title?: string;
   slug?: Slug;
+  video?: {
+    asset?: SanityFileAssetReference;
+    media?: unknown;
+    _type: "file";
+  };
   image?: {
     asset?: SanityImageAssetReference;
     media?: unknown;
@@ -343,13 +716,6 @@ export type AlbumCredits = {
   verification?: Verification;
 };
 
-export type SanityFileAssetReference = {
-  _ref: string;
-  _type: "reference";
-  _weak?: boolean;
-  [internalGroqTypeReferenceTo]?: "sanity.fileAsset";
-};
-
 export type Track = {
   _type: "track";
   id?: string;
@@ -532,7 +898,16 @@ export type Geopoint = {
 };
 
 export type AllSanitySchemaTypes =
+  | SiteNavigation
+  | ContactPage
+  | PressPage
+  | GalleryPage
+  | YearsPage
   | SanityImageAssetReference
+  | PageMedia
+  | MusicPage
+  | AboutPage
+  | HomePage
   | AlbumReference
   | PressEntry
   | Verification
@@ -540,6 +915,7 @@ export type AllSanitySchemaTypes =
   | SanityImageCrop
   | SanityImageHotspot
   | Slug
+  | SanityFileAssetReference
   | GalleryImage
   | Collaboration
   | Album
@@ -548,7 +924,6 @@ export type AllSanitySchemaTypes =
   | SiteSettings
   | PurchaseLink
   | AlbumCredits
-  | SanityFileAssetReference
   | Track
   | AlbumFormat
   | StreamingLink
@@ -1269,11 +1644,13 @@ export type GALLERY_CATEGORIES_QUERY_RESULT = Array<
 
 // Source: src/sanity/lib/queries.ts
 // Variable: FEATURED_GALLERY_IMAGES_QUERY
-// Query: *[_type == "galleryImage" && featured == true] | order(displayOrder asc) {  _id,  title,  "slug": slug.current,  image { asset, hotspot, crop },  altText,  caption,  photographer,  credit,  category,  aspectRatio,  treatment,  featured,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "galleryImage" && featured == true && coalesce(mediaType, "photo") != "video"] | order(displayOrder asc) {  _id,  title,  "slug": slug.current,  mediaType,  "videoUrl": video.asset->url,  image { asset, hotspot, crop },  altText,  caption,  photographer,  credit,  category,  aspectRatio,  treatment,  featured,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
 export type FEATURED_GALLERY_IMAGES_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
   slug: string | null;
+  mediaType: "photo" | "video" | null;
+  videoUrl: string | null;
   image: {
     asset: SanityImageAssetReference | null;
     hotspot: SanityImageHotspot | null;
@@ -1295,7 +1672,7 @@ export type FEATURED_GALLERY_IMAGES_QUERY_RESULT = Array<{
   aspectRatio: "1:1" | "16:9" | "3:2" | "4:3" | "4:5" | null;
   treatment:
     "archival" | "blackAndWhite" | "blue" | "coolStageLight" | "natural" | null;
-  featured: true;
+  featured: boolean | null;
   displayOrder: number | null;
   verification: {
     status: "unverified" | "verified" | null;
@@ -1307,11 +1684,13 @@ export type FEATURED_GALLERY_IMAGES_QUERY_RESULT = Array<{
 
 // Source: src/sanity/lib/queries.ts
 // Variable: GALLERY_IMAGES_BY_CATEGORY_QUERY
-// Query: *[_type == "galleryImage" && (!defined($category) || category == $category)] | order(displayOrder asc) {  _id,  title,  "slug": slug.current,  image { asset, hotspot, crop },  altText,  caption,  photographer,  credit,  category,  aspectRatio,  treatment,  featured,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "galleryImage" && (!defined($category) || category == $category)] | order(displayOrder asc) {  _id,  title,  "slug": slug.current,  mediaType,  "videoUrl": video.asset->url,  image { asset, hotspot, crop },  altText,  caption,  photographer,  credit,  category,  aspectRatio,  treatment,  featured,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
 export type GALLERY_IMAGES_BY_CATEGORY_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
   slug: string | null;
+  mediaType: "photo" | "video" | null;
+  videoUrl: string | null;
   image: {
     asset: SanityImageAssetReference | null;
     hotspot: SanityImageHotspot | null;

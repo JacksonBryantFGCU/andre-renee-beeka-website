@@ -36,6 +36,29 @@ function getBuilder(): ImageBuilder | null {
  */
 export const urlFor = (source: SanityImageSource) => getBuilder()?.image(source) ?? null
 
+/**
+ * True width ÷ height of an image after its Studio crop, or `undefined` when
+ * it cannot be determined. Sanity image IDs carry the pixel size
+ * (`image-<hash>-<width>x<height>-<format>`), so no asset lookup is needed.
+ */
+export function sanityImageAspect(
+  source:
+    | {
+        asset?: { _ref?: string; _id?: string } | null
+        crop?: { top?: number; bottom?: number; left?: number; right?: number } | null
+      }
+    | null
+    | undefined,
+): number | undefined {
+  const id = source?.asset?._ref ?? source?.asset?._id
+  const size = id?.match(/-(\d+)x(\d+)-[a-z0-9]+$/i)
+  if (!size) return undefined
+
+  const { top = 0, bottom = 0, left = 0, right = 0 } = source?.crop ?? {}
+  const aspect = (Number(size[1]) * (1 - left - right)) / (Number(size[2]) * (1 - top - bottom))
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : undefined
+}
+
 export interface SanityImageOptions {
   width?: number
   height?: number

@@ -497,7 +497,10 @@ export function evaluateGalleryReadiness(
 
   for (const collection of collections) {
     const scope = `gallery:${collection.id}`;
-    const placeholders = collection.images.filter((image) => image.media.kind === "placeholder");
+    const placeholders = collection.images.filter(
+      // A video needs no cover image, so only its missing file would count.
+      (image) => image.media.kind === "placeholder" && !image.video,
+    );
     const missingCredit = collection.images.filter((image) => !image.media.credit);
 
     if (placeholders.length > 0) {

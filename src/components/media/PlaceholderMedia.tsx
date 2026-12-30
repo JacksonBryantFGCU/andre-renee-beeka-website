@@ -80,6 +80,8 @@ interface PlaceholderMediaProps {
   media: MediaAsset;
   /** Overrides the ratio carried by the asset. */
   ratio?: MediaRatio;
+  /** Exact width ÷ height, for media shown at its own shape. Wins over `ratio`. */
+  aspect?: number;
   /** How the caption is drawn over the frame. Captions below the frame are the caller's job. */
   captionPlacement?: CaptionPlacement;
   /** Marks real photography as above-the-fold for next/image. Ignored for placeholders. */
@@ -100,6 +102,7 @@ const DEFAULT_SIZES = "(max-width: 760px) 100vw, (max-width: 1000px) 50vw, 33vw"
 export function PlaceholderMedia({
   media,
   ratio,
+  aspect,
   captionPlacement = "none",
   priority = false,
   sizes = DEFAULT_SIZES,
@@ -114,9 +117,10 @@ export function PlaceholderMedia({
       className={cn(
         "pm-frame pm-hatch",
         treatment.scan && "pm-scan",
-        ratios[appliedRatio],
+        aspect === undefined && ratios[appliedRatio],
         className,
       )}
+      style={aspect === undefined ? undefined : { aspectRatio: aspect }}
     >
       {media.kind === "image" ? (
         <Image

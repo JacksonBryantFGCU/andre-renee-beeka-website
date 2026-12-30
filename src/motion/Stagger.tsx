@@ -1,7 +1,7 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
-import { createElement, type ReactNode } from "react";
+import { useReducedMotion, type MotionStyle } from "motion/react";
+import { createElement, type CSSProperties, type ReactNode } from "react";
 import { stagger as staggerTokens, viewport } from "./config";
 import { motionTags, type MotionTag } from "./elements";
 import { revealVariants, staggerContainer, type RevealVariant } from "./variants";
@@ -83,22 +83,30 @@ export function StaggerItem({
   as = "div",
   variant = "fadeUpSm",
   className,
+  style,
 }: {
   children: ReactNode;
   as?: MotionTag;
   variant?: RevealVariant;
   className?: string;
+  /** Layout values only. Opacity and transform belong to the variant. */
+  style?: CSSProperties;
 }) {
   const reduced = useReducedMotion();
 
   if (reduced) {
-    return createElement(as, { className }, children);
+    return createElement(as, { className, style }, children);
   }
 
   const Component = motionTags[as];
 
   return (
-    <Component className={className} data-reveal="" variants={revealVariants[variant]()}>
+    <Component
+      className={className}
+      data-reveal=""
+      style={style as MotionStyle}
+      variants={revealVariants[variant]()}
+    >
       {children}
     </Component>
   );

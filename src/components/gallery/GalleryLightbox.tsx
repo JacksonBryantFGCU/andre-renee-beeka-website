@@ -1,16 +1,18 @@
 "use client";
 
 import { m, useIsPresent, useReducedMotion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import type { GalleryImage, MediaRatio } from "@/data/types";
+import type { GalleryImage } from "@/data/types";
 import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { Meta } from "@/components/ui/Meta";
 import { galleryIntro } from "@/data/gallery";
 import { duration, ease } from "@/motion/config";
+import { GalleryVideo } from "./GalleryVideo";
+import { itemAspect } from "./justified-layout";
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input, select, textarea, video[controls], [tabindex]:not([tabindex="-1"])';
 
 const control =
   "flex shrink-0 cursor-pointer items-center justify-center border border-smoke " +
@@ -22,16 +24,12 @@ const control =
  *
  * Clamping an aspect-ratio box on one axis does not re-derive the other, so
  * `max-height` alone squashes upright frames on short screens. Sizing the width
- * against the container's own box instead keeps every ratio exact at any
- * viewport. Written out per ratio so the classes survive Tailwind's scanner.
+ * against the container's own box instead keeps every shape exact at any
+ * viewport.
  */
-const frameWidth: Record<MediaRatio, string> = {
-  "4/5": "w-[min(100cqw,calc(100cqh*4/5))]",
-  "3/2": "w-[min(100cqw,calc(100cqh*3/2))]",
-  "4/3": "w-[min(100cqw,calc(100cqh*4/3))]",
-  "16/9": "w-[min(100cqw,calc(100cqh*16/9))]",
-  "1/1": "w-[min(100cqw,100cqh)]",
-};
+function frameWidth(aspect: number): string {
+  return `min(100cqw, calc(100cqh * ${aspect.toFixed(5)}))`;
+}
 
 const arrowControl = cn(control, "h-[54px] w-[54px]");
 const closeControl = cn(control, "h-[50px] w-[50px]");
@@ -80,6 +78,16 @@ export function GalleryLightbox({
   const reduced = useReducedMotion();
   const image = images[index];
 
+  /** Shape of the video being viewed, once its file has reported it. */
+  const [videoShape, setVideoShape] = useState<{ index: number; aspect: number } | null>(null);
+  const reportAspect = useCallback(
+    (aspect: number) =>
+      setVideoShape((current) =>
+        current?.index === index && current.aspect === aspect ? current : { index, aspect },
+      ),
+    [index],
+  );
+
   useEffect(() => {
     const panel = panelRef.current;
     const { body } = document;
@@ -106,6 +114,9 @@ export function GalleryLightbox({
         onClose();
         return;
       }
+
+      // On a focused video the arrow keys belong to the player, for seeking.
+      if (event.target instanceof HTMLVideoElement && event.key !== "Tab") return;
 
       if (event.key === "ArrowLeft") {
         event.preventDefault();
@@ -146,6 +157,8 @@ export function GalleryLightbox({
   if (!image) return null;
 
   const position = `${index + 1} of ${images.length}`;
+  const aspect =
+    image.video && videoShape?.index === index ? videoShape.aspect : itemAspect(image);
   const caption = image.media.caption ?? describe(image);
 
   return (
@@ -208,11 +221,22 @@ export function GalleryLightbox({
             {/* The viewed frame fills the viewport, so it must not inherit
                 PlaceholderMedia's grid-tile default of 33vw — that would
                 upscale a third-width source across the whole screen. */}
-            <PlaceholderMedia
-              className={cn("h-auto", frameWidth[image.media.ratio])}
-              media={image.media}
-              sizes="100vw"
-            />
+            <div style={{ width: frameWidth(aspect) }}>
+              {image.video ? (
+                <div className="pm-frame" style={{ aspectRatio: aspect }}>
+                  <GalleryVideo
+                    className="absolute inset-0 h-full w-full object-contain"
+                    label={describe(image)}
+                    onAspect={reportAspect}
+                    player
+                    poster={image.media.kind === "image" ? image.media.src : undefined}
+                    video={image.video}
+                  />
+                </div>
+              ) : (
+                <PlaceholderMedia aspect={aspect} media={image.media} sizes="100vw" />
+              )}
+            </div>
           </div>
           <figcaption className="mt-[14px] text-center font-meta text-[18px] tracking-[0.08em] text-smoke uppercase">
             {caption}

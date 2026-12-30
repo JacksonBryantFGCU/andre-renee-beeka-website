@@ -8,7 +8,6 @@ function shot(
 ): GalleryImage {
   return {
     id,
-    wide,
     media: {
       kind: "placeholder",
       label,
@@ -71,7 +70,6 @@ export const galleryCollections: GalleryCollection[] = [
 export const roadCaseImages: GalleryImage[] = [
   {
     id: "lyric-sheet",
-    wide: false,
     media: {
       kind: "placeholder",
       label: "Handwritten lyric sheet",
@@ -83,7 +81,6 @@ export const roadCaseImages: GalleryImage[] = [
   },
   {
     id: "tape-logs",
-    wide: false,
     media: {
       kind: "placeholder",
       label: "Tape boxes and session notes",
@@ -95,7 +92,6 @@ export const roadCaseImages: GalleryImage[] = [
   },
   {
     id: "road-case",
-    wide: false,
     media: {
       kind: "placeholder",
       label: "Worn equipment case",
@@ -107,7 +103,6 @@ export const roadCaseImages: GalleryImage[] = [
   },
   {
     id: "show-bill",
-    wide: false,
     media: {
       kind: "placeholder",
       label: "Old show poster",

@@ -221,6 +221,8 @@ const galleryImageFields = /* groq */ `{
   _id,
   title,
   "slug": slug.current,
+  mediaType,
+  "videoUrl": video.asset->url,
   image ${imageFields},
   altText,
   caption,
@@ -239,7 +241,7 @@ export const GALLERY_CATEGORIES_QUERY = defineQuery(/* groq */ `
 `);
 
 export const FEATURED_GALLERY_IMAGES_QUERY = defineQuery(/* groq */ `
-  *[_type == "galleryImage" && featured == true] | order(displayOrder asc) ${galleryImageFields}
+  *[_type == "galleryImage" && featured == true && coalesce(mediaType, "photo") != "video"] | order(displayOrder asc) ${galleryImageFields}
 `);
 
 export const GALLERY_IMAGES_BY_CATEGORY_QUERY = defineQuery(/* groq */ `
