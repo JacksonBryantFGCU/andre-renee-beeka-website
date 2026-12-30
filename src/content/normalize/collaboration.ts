@@ -17,6 +17,12 @@ const RELATIONSHIP_MAP: Record<string, CollaborationRelationship> = {
   other: "Collaborated with",
 };
 
+/** Drops empty text and the sample wording `scripts/seed.ts` put in Studio. */
+function realText(value: string | null | undefined): string | undefined {
+  if (!value?.trim() || /placeholder (era|relationship)/i.test(value)) return undefined;
+  return value;
+}
+
 export function normalizeCollaboration(sanity: SanityCollaboration): Collaboration {
   const relationshipType = sanity.relationshipType ?? "unconfirmed";
   const verifiable = toVerifiable(sanity.verification);
@@ -24,7 +30,7 @@ export function normalizeCollaboration(sanity: SanityCollaboration): Collaborati
   return {
     id: sanity.slug || sanity._id,
     name: sanity.name ?? "Unnamed",
-    era: sanity.eraLabel || (sanity.startYear ? String(sanity.startYear) : ""),
+    era: realText(sanity.eraLabel) ?? (sanity.startYear ? String(sanity.startYear) : ""),
     relationship: RELATIONSHIP_MAP[relationshipType] ?? "Collaborated with",
     // An unconfirmed relationship type can never present as verified, even if
     // the verification object was mistakenly marked otherwise.
@@ -33,7 +39,7 @@ export function normalizeCollaboration(sanity: SanityCollaboration): Collaborati
       relationshipType === "unconfirmed"
         ? verifiable.verificationNote || "The exact relationship has not been confirmed by the artists."
         : verifiable.verificationNote,
-    description: sanity.relationshipDescription?.trim() ? sanity.relationshipDescription : undefined,
+    description: realText(sanity.relationshipDescription),
     image: sanity.image?.asset
       ? toMediaAsset(sanity.image, sanity.imageAlt || `Photo with ${sanity.name ?? "the artist"}`, {
           ratio: "4/5",
