@@ -1,7 +1,7 @@
 /**
  * Canonical-origin resolution and same-origin protection, shared by every
  * Route Handler that accepts a browser-submitted POST (`/api/checkout`,
- * `/api/download`, `/api/contact`).
+ * `/api/download`).
  *
  * Pure, no I/O, no `server-only` guard — CLI diagnostics import it directly
  * (see the architecture note in `src/commerce/env.ts` for why that guard

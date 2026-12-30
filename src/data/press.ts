@@ -91,9 +91,6 @@ export const pressItems: PressItem[] = [
 
 export const featuredPressItems = pressItems.slice(0, 3);
 
-/** The six entries the approved Story page shows beneath the biography. */
-export const aboutPressItems = pressItems.slice(0, 6);
-
 /** /press page header, matching the v3 page-header treatment. */
 export const pressIntro = {
   eyebrow: "Press & stories",

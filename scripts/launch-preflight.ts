@@ -5,7 +5,7 @@
  *   pnpm launch:preflight -- production
  *
  * Aggregates configuration readiness (site URL, indexing, CMS, commerce mode,
- * contact delivery, audio previews) with the content readiness that
+ * audio previews) with the content readiness that
  * `pnpm content:preflight` evaluates in detail, and reports one verdict.
  *
  * `test` is accepted as an alias for the content layer's `development` mode,
@@ -37,7 +37,6 @@ import {
 } from "../src/analytics/config";
 import { readR2Env, readStripeEnv } from "../src/commerce/env";
 import { isValidWebhookSecretShape } from "../src/commerce/validation";
-import { isContactDeliveryConfigured } from "../src/contact/env";
 import {
   evaluateAnalyticsReadiness,
   evaluatePrivacyGuards,
@@ -70,7 +69,6 @@ const MANUAL_GATES = [
   "pnpm build                (production build)",
   "pnpm commerce:preflight -- test|live",
   "pnpm commerce:diagnose-tracks",
-  "pnpm contact:diagnose",
   "pnpm audio:diagnose",
   "pnpm analytics:diagnose",
 ];
@@ -115,7 +113,6 @@ async function main() {
       stripeEnv?.webhookSecret && isValidWebhookSecretShape(stripeEnv.webhookSecret),
     ),
     r2Configured: Boolean(readR2Env()),
-    contactDeliveryConfigured: isContactDeliveryConfigured(),
     hasPlayablePreview: content.hasPlayablePreview,
     contentBlockingCount: contentSummary.blocking.length,
     contentWarningCount: contentSummary.warnings.length,

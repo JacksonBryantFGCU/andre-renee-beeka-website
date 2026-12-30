@@ -199,6 +199,12 @@ export interface AlbumCredits extends Verifiable {
   band: string;
 }
 
+/** Someone who worked on an album, shown on the back of its cover on the home page. */
+export interface Contributor {
+  name: string;
+  role?: string;
+}
+
 export interface Album extends Verifiable {
   id: string;
   slug: string;
@@ -220,6 +226,7 @@ export interface Album extends Verifiable {
    */
   featuredPreviewTrackId?: string;
   credits: AlbumCredits;
+  contributors?: Contributor[];
   cover: MediaAsset;
   /** Id of a donation commitment attached to this release, if any. */
   donationCommitmentId?: string;

@@ -97,6 +97,7 @@ export default async function AlbumPage({
   if (!album) notFound();
 
   const commitment = album.donationCommitment;
+  const streaming = album.streaming.flatMap(({ label, href }) => (href ? [{ label, href }] : []));
   const related = await getRelatedAlbums(album.slug);
   const origin = getMetadataOrigin();
   const runtime = totalRuntimeMinutes(album);
@@ -149,7 +150,6 @@ export default async function AlbumPage({
           <div className="lg:sticky lg:top-[calc(var(--header-height)+22px)]">
             <Reveal onMount variant="rise">
               <AlbumArt
-                caption={labels.coverNote}
                 cover={album.cover}
                 overlay={
                   <>
@@ -198,29 +198,24 @@ export default async function AlbumPage({
               <DonationDisclosure className="mt-[22px]" commitment={commitment} />
             ) : null}
 
+            {streaming.length > 0 ? (
             <Reveal className="mt-[24px]">
               <h2 className="font-meta text-[17px] tracking-[0.12em] text-graphite uppercase">
                 {labels.listenElsewhere}
               </h2>
               <ul className="mt-[10px] flex list-none flex-wrap gap-[10px] p-0">
-                {album.streaming.map((link) => (
+                {streaming.map((link) => (
                   <li key={link.label}>
-                    {link.href ? (
-                      <StreamingLink
-                        className="inline-block border border-sand px-[17px] py-[11px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap text-ink uppercase transition-colors duration-200 hover:border-ink"
-                        href={link.href}
-                        label={link.label}
-                      />
-                    ) : (
-                      <span className="inline-block border border-sand px-[17px] py-[11px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap text-graphite uppercase">
-                        {link.label}
-                        <span className="sr-only"> — link not yet available</span>
-                      </span>
-                    )}
+                    <StreamingLink
+                      className="inline-block border border-sand px-[17px] py-[11px] font-meta text-[18px] tracking-[0.08em] whitespace-nowrap text-ink uppercase transition-colors duration-200 hover:border-ink"
+                      href={link.href}
+                      label={link.label}
+                    />
                   </li>
                 ))}
               </ul>
             </Reveal>
+            ) : null}
           </div>
         </div>
       </Section>

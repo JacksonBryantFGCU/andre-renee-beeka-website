@@ -1,4 +1,4 @@
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
 
 export const album = defineType({
   name: "album",
@@ -170,6 +170,25 @@ export const album = defineType({
       type: "array",
       of: [{ type: "albumCredits" }],
       description: "Who played or worked on the album. Add one entry per role (e.g. \"Guitar\" \u2192 \"Andre Beeka\").",
+    }),
+    defineField({
+      name: "contributors",
+      title: "Contributors",
+      group: "story",
+      type: "array",
+      description:
+        "Everyone who contributed to this album. Shown on the back of the cover on the home page, when visitors click to flip it. Drag to reorder.",
+      of: [
+        defineArrayMember({
+          type: "object",
+          name: "contributor",
+          fields: [
+            defineField({ name: "name", title: "Name", type: "string", validation: (rule) => rule.required() }),
+            defineField({ name: "role", title: "Role", type: "string", description: "Optional, e.g. \"Drums\"." }),
+          ],
+          preview: { select: { title: "name", subtitle: "role" } },
+        }),
+      ],
     }),
     defineField({
       name: "linerNotes",

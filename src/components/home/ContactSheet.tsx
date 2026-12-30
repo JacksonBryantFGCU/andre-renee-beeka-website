@@ -3,21 +3,18 @@ import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
-import { Meta } from "@/components/ui/Meta";
 import type { PageContent } from "@/content/pages";
 import { homePageDefaults } from "@/content/pages/defaults";
 import type { GalleryImage } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
 import { Stagger, StaggerItem } from "@/motion/Stagger";
 
+/** How many photographs the strip shows. */
+const FRAMES = 4;
+
 /**
- * Five-frame mosaic. On desktop the first frame is wider and spans both rows;
- * at tablet it spans the full width above a 2×2 grid; on mobile everything
- * stacks. The hierarchy survives at every width — this is not an even grid.
- *
- * The layout needs exactly five frames, so a `getFeaturedGalleryImages`
- * result with fewer than five falls back to the placeholder mosaic wholesale
- * rather than rendering a partially-empty grid.
+ * A single row of gallery photographs (two by two on small screens). With too
+ * few photographs in the gallery, the page's own frames are used instead.
  */
 export function ContactSheet({
   images,
@@ -26,13 +23,10 @@ export function ContactSheet({
   images: GalleryImage[];
   content?: PageContent<"homePage">["contactSheet"];
 }) {
-  // Featured gallery photos win when there are enough of them; otherwise the
-  // page's own five frames are used, padded from the built-in frames.
   const media =
-    images.length >= 5
-      ? images.slice(0, 5).map((image) => image.media)
-      : [...content.media, ...homePageDefaults.contactSheet.media].slice(0, 5);
-  const [lead, ...rest] = media;
+    images.length >= FRAMES
+      ? images.slice(0, FRAMES).map((image) => image.media)
+      : [...content.media, ...homePageDefaults.contactSheet.media].slice(0, FRAMES);
 
   return (
     <Section spacing="lg" tone="black">
@@ -52,24 +46,13 @@ export function ContactSheet({
         </Button>
       </Reveal>
 
-      <Stagger className="mt-[34px] grid grid-cols-1 gap-[14px] md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
-        <StaggerItem
-          as="figure"
-          className="m-0 md:col-span-2 lg:col-span-1 lg:row-span-2"
-          variant="scaleIn"
-        >
-          <PlaceholderMedia className="h-full" media={lead} />
-        </StaggerItem>
-        {rest.map((media, index) => (
+      <Stagger className="mt-[34px] grid grid-cols-2 gap-[14px] lg:grid-cols-4">
+        {media.map((item, index) => (
           <StaggerItem as="figure" className="m-0" key={index} variant="scaleIn">
-            <PlaceholderMedia media={media} />
+            <PlaceholderMedia media={item} ratio="4/5" sizes="(max-width: 1000px) 50vw, 25vw" />
           </StaggerItem>
         ))}
       </Stagger>
-
-      <Meta className="mt-[14px] block text-smoke" size="xs">
-        {content.caption}
-      </Meta>
     </Section>
   );
 }

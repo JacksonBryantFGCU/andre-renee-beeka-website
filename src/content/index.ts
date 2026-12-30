@@ -15,7 +15,6 @@
  */
 export { getSiteSettings } from "./site";
 export type { SiteContent } from "./site";
-export { getArtists, getPartnershipBiography, getQuotes } from "./artists";
 export {
   getAlbumBySlug,
   getAlbums,
@@ -23,6 +22,5 @@ export {
   getFeaturedAlbum,
   getRelatedAlbums,
 } from "./albums";
-export { getCollaborations, getFeaturedCollaborations } from "./collaborations";
-export { getFeaturedGalleryImages, getGalleryCollections, getGalleryImages } from "./gallery";
+export { getFeaturedGalleryImages, getGalleryCollections, getGalleryImages, getHomePagePhotos } from "./gallery";
 export { getFeaturedPressEntries, getPressEntries, getPressEntryBySlug } from "./press";

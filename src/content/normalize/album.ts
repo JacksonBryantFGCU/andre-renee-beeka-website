@@ -11,6 +11,7 @@ import type {
   AlbumAvailability,
   AlbumCredits,
   AlbumFormat,
+  Contributor,
   DonationCommitment,
   StreamingLink,
   Track,
@@ -162,6 +163,12 @@ function normalizeCredits(sanity: SanityAlbumDetail["credits"]): AlbumCredits {
   };
 }
 
+function normalizeContributors(sanity: SanityAlbumDetail["contributors"]): Contributor[] {
+  return (sanity ?? []).flatMap((person) =>
+    person.name?.trim() ? [{ name: person.name, role: person.role?.trim() ? person.role : undefined }] : [],
+  );
+}
+
 function normalizePurchase(sanity: SanityAlbumDetail["purchase"]): Album["purchase"] {
   const enabled = (sanity ?? []).filter((p): p is NonNullable<typeof p> => Boolean(p) && p.enabled !== false);
   const chosen = enabled.find((p) => p.kind === "external" && p.url) ?? enabled[0];
@@ -241,6 +248,7 @@ export function normalizeAlbumSummary(sanity: SanityAlbumSummary): Album {
     tracks: [],
     featuredPreviewTrackId: null,
     credits: [],
+    contributors: null,
     purchase: null,
     streamingLinks: null,
     donationCommitment: sanity.donationCommitment,
@@ -256,6 +264,7 @@ export function normalizeAlbumDetail(sanity: SanityAlbumDetail): Album {
     tracks: sanity.tracks,
     featuredPreviewTrackId: sanity.featuredPreviewTrackId,
     credits: sanity.credits,
+    contributors: sanity.contributors,
     purchase: sanity.purchase,
     streamingLinks: sanity.streamingLinks,
     donationCommitment: sanity.donationCommitment,
@@ -271,6 +280,7 @@ function normalizeAlbumCommon(
     tracks: SanityAlbumDetail["tracks"];
     featuredPreviewTrackId: SanityAlbumDetail["featuredPreviewTrackId"];
     credits: SanityAlbumDetail["credits"];
+    contributors: SanityAlbumDetail["contributors"];
     purchase: SanityAlbumDetail["purchase"];
     streamingLinks: SanityAlbumDetail["streamingLinks"];
     donationCommitment: SanityAlbumDetail["donationCommitment"];
@@ -301,6 +311,7 @@ function normalizeAlbumCommon(
     tracks,
     featuredPreviewTrackId: resolveFeaturedPreviewTrackId(tracks, extra.featuredPreviewTrackId),
     credits: normalizeCredits(extra.credits),
+    contributors: normalizeContributors(extra.contributors),
     cover: toMediaAsset(sanity.coverImage, sanity.coverAlt, {
       treatment: "neutral",
       ratio: "4/5",

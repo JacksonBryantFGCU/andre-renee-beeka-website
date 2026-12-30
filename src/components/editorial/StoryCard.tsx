@@ -7,7 +7,7 @@ import { Text } from "@/components/ui/Text";
 import { pressUnavailableLabel } from "@/data/press";
 
 /**
- * Press and story card. Used by the homepage preview, /about, and /press.
+ * Press and story card. Used by the homepage preview and /press.
  *
  * Link behaviour is driven entirely by the data. An entry with a real `href`
  * gets an external link that announces where it goes; an entry without one

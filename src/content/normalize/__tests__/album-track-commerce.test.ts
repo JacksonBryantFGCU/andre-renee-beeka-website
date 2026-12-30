@@ -185,3 +185,25 @@ describe("normalizeAlbumDetail — individual-track commerce", () => {
     expect(JSON.stringify(album.tracks[0].commerce)).not.toContain("cdn.sanity.io");
   });
 });
+
+describe("normalizeAlbumDetail — contributors", () => {
+  it("keeps the order, and drops entries without a name", () => {
+    const album = normalizeAlbumDetail({
+      ...sanityAlbum([]),
+      contributors: [
+        { name: "First Person", role: "Drums" },
+        { name: " ", role: "Bass" },
+        { name: "Second Person", role: null },
+      ],
+    });
+
+    expect(album.contributors).toEqual([
+      { name: "First Person", role: "Drums" },
+      { name: "Second Person", role: undefined },
+    ]);
+  });
+
+  it("is empty when nobody has been added", () => {
+    expect(normalizeAlbumDetail(sanityAlbum([])).contributors).toEqual([]);
+  });
+});

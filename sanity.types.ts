@@ -60,68 +60,6 @@ export type SiteNavigation = {
   };
 };
 
-export type ContactPage = {
-  _id: string;
-  _type: "contactPage";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  hero?: {
-    title?: string;
-    body?: string;
-  };
-  support?: {
-    buyTitle?: string;
-    buyBody?: string;
-    buyButton?: {
-      label?: string;
-      href?: string;
-    };
-    listenTitle?: string;
-    listenBody?: string;
-    showsTitle?: string;
-    showsBody?: string;
-    showsStatus?: string;
-  };
-  musicWithPurpose?: {
-    eyebrow?: string;
-    title?: string;
-    body?: string;
-    note?: string;
-  };
-  form?: {
-    heading?: string;
-    body?: string;
-    privacyNote?: string;
-    labels?: {
-      topic?: string;
-      name?: string;
-      email?: string;
-      message?: string;
-      consent?: string;
-      submit?: string;
-      submitting?: string;
-    };
-    status?: {
-      submitting?: string;
-      successHeading?: string;
-      successBody?: string;
-      errorHeading?: string;
-      errors?: {
-        validation?: string;
-        rateLimited?: string;
-        deliveryUnavailable?: string;
-        deliveryFailed?: string;
-        network?: string;
-        unexpected?: string;
-      };
-    };
-  };
-  seo?: {
-    description?: string;
-  };
-};
-
 export type PressPage = {
   _id: string;
   _type: "pressPage";
@@ -157,35 +95,88 @@ export type GalleryPage = {
   };
 };
 
-export type YearsPage = {
+export type MusicPage = {
   _id: string;
-  _type: "yearsPage";
+  _type: "musicPage";
   _createdAt: string;
   _updatedAt: string;
   _rev: string;
-  hero?: {
+  catalog?: {
     eyebrow?: string;
     title?: string;
     body?: string;
+    shippingNote?: string;
+    viewLabel?: string;
+  };
+  albumPage?: {
+    listenElsewhere?: string;
+    tracksHeading?: string;
+    tracksPending?: string;
+    linerNotesHeading?: string;
+    linerNotesPending?: string;
+    writtenBy?: string;
+    producedBy?: string;
+    engineeredBy?: string;
+    band?: string;
+    creditsPending?: string;
+    relatedHeading?: string;
+  };
+};
+
+export type HomePage = {
+  _id: string;
+  _type: "homePage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  sections?: Array<{
+    section?: "hero" | "featuredRelease" | "contactSheet" | "press";
+    _type: "homeSection";
+    _key: string;
+  }>;
+  hero?: {
+    eyebrow?: string;
+    headline?: string;
+    lede?: string;
+    primaryCta?: {
+      label?: string;
+      href?: string;
+    };
+    secondaryCta?: {
+      label?: string;
+      href?: string;
+    };
     media?: PageMedia;
   };
-  archive?: {
-    title?: string;
-    status?: string;
-    pendingLabel?: string;
-    editorialNote?: string;
+  featuredRelease?: {
+    eyebrow?: string;
+    description?: string;
+    buyLabel?: string;
+    viewLabel?: string;
+    flipLabel?: string;
+    contributorsHeading?: string;
+    contributorsPending?: string;
+    flipBackLabel?: string;
   };
-  roadCase?: {
+  contactSheet?: {
+    eyebrow?: string;
     title?: string;
-    subtitle?: string;
-    images?: Array<
+    cta?: {
+      label?: string;
+      href?: string;
+    };
+    media?: Array<
       {
         _key: string;
       } & PageMedia
     >;
   };
-  seo?: {
-    description?: string;
+  press?: {
+    title?: string;
+    cta?: {
+      label?: string;
+      href?: string;
+    };
   };
 };
 
@@ -208,178 +199,6 @@ export type PageMedia = {
   alt?: string;
   caption?: string;
   credit?: string;
-};
-
-export type MusicPage = {
-  _id: string;
-  _type: "musicPage";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  catalog?: {
-    eyebrow?: string;
-    title?: string;
-    body?: string;
-    shippingNote?: string;
-    viewLabel?: string;
-  };
-  albumPage?: {
-    coverNote?: string;
-    listenElsewhere?: string;
-    tracksHeading?: string;
-    tracksPending?: string;
-    linerNotesHeading?: string;
-    linerNotesPending?: string;
-    writtenBy?: string;
-    producedBy?: string;
-    engineeredBy?: string;
-    band?: string;
-    creditsPending?: string;
-    relatedHeading?: string;
-  };
-};
-
-export type AboutPage = {
-  _id: string;
-  _type: "aboutPage";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  hero?: {
-    eyebrow?: string;
-    headline?: string;
-    lede?: string;
-    media?: PageMedia;
-  };
-  biography?: {
-    heading?: string;
-    note?: string;
-    paragraphs?: Array<string>;
-    roleNote?: string;
-  };
-  press?: {
-    title?: string;
-    note?: string;
-    cta?: {
-      label?: string;
-      href?: string;
-    };
-    unavailableLabel?: string;
-  };
-  seo?: {
-    description?: string;
-  };
-};
-
-export type HomePage = {
-  _id: string;
-  _type: "homePage";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  sections?: Array<{
-    section?:
-      | "hero"
-      | "featuredRelease"
-      | "listen"
-      | "partnership"
-      | "acrossTheYears"
-      | "contactSheet"
-      | "press"
-      | "stayConnected";
-    _type: "homeSection";
-    _key: string;
-  }>;
-  hero?: {
-    eyebrow?: string;
-    headline?: string;
-    lede?: string;
-    primaryCta?: {
-      label?: string;
-      href?: string;
-    };
-    secondaryCta?: {
-      label?: string;
-      href?: string;
-    };
-    stats?: Array<{
-      label?: string;
-      value?: string;
-      _type: "statsItem";
-      _key: string;
-    }>;
-    media?: PageMedia;
-  };
-  featuredRelease?: {
-    eyebrow?: string;
-    description?: string;
-    artworkCaption?: string;
-    buyLabel?: string;
-    viewLabel?: string;
-  };
-  listen?: {
-    eyebrow?: string;
-    title?: string;
-    note?: string;
-  };
-  partnership?: {
-    eyebrow?: string;
-    title?: string;
-    body?: string;
-    cta?: {
-      label?: string;
-      href?: string;
-    };
-    media?: Array<
-      {
-        _key: string;
-      } & PageMedia
-    >;
-  };
-  acrossTheYears?: {
-    eyebrow?: string;
-    title?: string;
-    cta?: {
-      label?: string;
-      href?: string;
-    };
-    pendingLabel?: string;
-    disclaimer?: string;
-  };
-  contactSheet?: {
-    eyebrow?: string;
-    title?: string;
-    cta?: {
-      label?: string;
-      href?: string;
-    };
-    caption?: string;
-    media?: Array<
-      {
-        _key: string;
-      } & PageMedia
-    >;
-  };
-  press?: {
-    title?: string;
-    cta?: {
-      label?: string;
-      href?: string;
-    };
-  };
-  stayConnected?: {
-    eyebrow?: string;
-    title?: string;
-    body?: string;
-    primaryCta?: {
-      label?: string;
-      href?: string;
-    };
-    secondaryCta?: {
-      label?: string;
-      href?: string;
-    };
-  };
 };
 
 export type AlbumReference = {
@@ -599,6 +418,12 @@ export type Album = {
       _key: string;
     } & AlbumCredits
   >;
+  contributors?: Array<{
+    name?: string;
+    role?: string;
+    _type: "contributor";
+    _key: string;
+  }>;
   linerNotes?: Array<string>;
   recordingNotes?: string;
   purchase?: Array<
@@ -899,15 +724,12 @@ export type Geopoint = {
 
 export type AllSanitySchemaTypes =
   | SiteNavigation
-  | ContactPage
   | PressPage
   | GalleryPage
-  | YearsPage
+  | MusicPage
+  | HomePage
   | SanityImageAssetReference
   | PageMedia
-  | MusicPage
-  | AboutPage
-  | HomePage
   | AlbumReference
   | PressEntry
   | Verification
@@ -1041,44 +863,8 @@ export type SITE_SETTINGS_QUERY_RESULT =
   | null;
 
 // Source: src/sanity/lib/queries.ts
-// Variable: ARTIST_PROFILES_QUERY
-// Query: *[_type == "artistProfile"] | order(displayOrder asc){    _id,    name,    "slug": slug.current,    profileType,    role,    shortBiography,    fullBiography,    portrait { asset, hotspot, crop },    portraitAlt,    featuredQuote{ text, attribution, verification { status, note, verifiedAt, verifiedBy } },    displayOrder,    verification { status, note, verifiedAt, verifiedBy }  }
-export type ARTIST_PROFILES_QUERY_RESULT = Array<{
-  _id: string;
-  name: string | null;
-  slug: string | null;
-  profileType: "andre" | "duo" | "renee" | null;
-  role: string | null;
-  shortBiography: string | null;
-  fullBiography: Array<string> | null;
-  portrait: {
-    asset: SanityImageAssetReference | null;
-    hotspot: SanityImageHotspot | null;
-    crop: SanityImageCrop | null;
-  } | null;
-  portraitAlt: string | null;
-  featuredQuote: {
-    text: string | null;
-    attribution: string | null;
-    verification: {
-      status: "unverified" | "verified" | null;
-      note: string | null;
-      verifiedAt: string | null;
-      verifiedBy: string | null;
-    } | null;
-  } | null;
-  displayOrder: number | null;
-  verification: {
-    status: "unverified" | "verified" | null;
-    note: string | null;
-    verifiedAt: string | null;
-    verifiedBy: string | null;
-  } | null;
-}>;
-
-// Source: src/sanity/lib/queries.ts
 // Variable: FEATURED_ALBUM_QUERY
-// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && featured == true && defined(slug.current)] | order(releaseDate desc)[0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  contributors[]{ name, role },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type FEATURED_ALBUM_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -1163,6 +949,10 @@ export type FEATURED_ALBUM_QUERY_RESULT = {
       verifiedBy: string | null;
     } | null;
   }> | null;
+  contributors: Array<{
+    name: string | null;
+    role: string | null;
+  }> | null;
   linerNotes: Array<string> | null;
   recordingNotes: string | null;
   purchase: Array<{
@@ -1238,7 +1028,7 @@ export type FEATURED_ALBUM_QUERY_RESULT = {
 
 // Source: src/sanity/lib/queries.ts
 // Variable: ALBUMS_QUERY
-// Query: *[_type == "album" && defined(slug.current)] | order(releaseDate desc) {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && defined(slug.current)] | order(releaseDate desc) {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
 export type ALBUMS_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
@@ -1321,7 +1111,7 @@ export type ALBUM_SLUGS_QUERY_RESULT = Array<string | null>;
 
 // Source: src/sanity/lib/queries.ts
 // Variable: ALBUM_BY_SLUG_QUERY
-// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && slug.current == $slug][0] {  _id,  _updatedAt,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  fullDescription,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  availability,  featured,  featuredPreviewTrackId,  // Preview clips are PUBLIC promotional assets: the file URL is a plain  // Sanity CDN URL the browser fetches directly. Nothing about the paid  // package (r2ObjectKey, downloadFilename) is projected here, and the two  // must never be crossed — see src/content/normalize/preview.ts.  // The commerce fields below are the INDIVIDUAL-TRACK counterpart of the  // album-format fields above: r2ObjectKey here is the private full-quality  // audio file for this one track, never the preview clip and never the  // full-album ZIP. Like the format fields they are projected for the  // server's readiness resolver only — normalizeTracks keeps just the public  // display summary, so no Stripe or R2 value survives into the UI.  tracks[]{    id, trackNumber, title, duration, previewEnabled,    "previewFileUrl": previewFile.asset->url,    previewExternalUrl,    previewLabel,    previewApproxSeconds,    individualSaleEnabled, stripePriceId, stripeProductId, unitAmount, currency,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  credits[]{    role, names, displayOrder,    verification { status, note, verifiedAt, verifiedBy }  },  contributors[]{ name, role },  linerNotes,  recordingNotes,  purchase[]{    kind, url, provider, note, enabled,    verification { status, note, verifiedAt, verifiedBy }  },  streamingLinks[]{ platform, label, url, displayOrder },  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex},  verification { status, note, verifiedAt, verifiedBy }}
 export type ALBUM_BY_SLUG_QUERY_RESULT = {
   _id: string;
   _updatedAt: string;
@@ -1406,6 +1196,10 @@ export type ALBUM_BY_SLUG_QUERY_RESULT = {
       verifiedBy: string | null;
     } | null;
   }> | null;
+  contributors: Array<{
+    name: string | null;
+    role: string | null;
+  }> | null;
   linerNotes: Array<string> | null;
   recordingNotes: string | null;
   purchase: Array<{
@@ -1481,7 +1275,7 @@ export type ALBUM_BY_SLUG_QUERY_RESULT = {
 
 // Source: src/sanity/lib/queries.ts
 // Variable: RELATED_ALBUMS_QUERY
-// Query: *[_type == "album" && slug.current == $slug][0].relatedAlbums[]-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
+// Query: *[_type == "album" && slug.current == $slug][0].relatedAlbums[]-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }}
 export type RELATED_ALBUMS_QUERY_RESULT = Array<{
   _id: string;
   title: string | null;
@@ -1556,78 +1350,6 @@ export type RELATED_ALBUMS_QUERY_RESULT = Array<{
     verifiedBy: string | null;
   } | null;
 }> | null;
-
-// Source: src/sanity/lib/queries.ts
-// Variable: FEATURED_COLLABORATIONS_QUERY
-// Query: *[_type == "collaboration" && featured == true] | order(displayOrder asc) {  _id,  name,  "slug": slug.current,  eraLabel,  startYear,  endYear,  relationshipType,  relationshipDescription,  image { asset, hotspot, crop },  imageAlt,  displayOrder,  featured,  verification { status, note, verifiedAt, verifiedBy }}
-export type FEATURED_COLLABORATIONS_QUERY_RESULT = Array<{
-  _id: string;
-  name: string | null;
-  slug: string | null;
-  eraLabel: string | null;
-  startYear: number | null;
-  endYear: number | null;
-  relationshipType:
-    | "collaboratedWith"
-    | "other"
-    | "performedWith"
-    | "recordedWith"
-    | "sharedBill"
-    | "touredWith"
-    | "unconfirmed"
-    | null;
-  relationshipDescription: string | null;
-  image: {
-    asset: SanityImageAssetReference | null;
-    hotspot: SanityImageHotspot | null;
-    crop: SanityImageCrop | null;
-  } | null;
-  imageAlt: string | null;
-  displayOrder: number | null;
-  featured: true;
-  verification: {
-    status: "unverified" | "verified" | null;
-    note: string | null;
-    verifiedAt: string | null;
-    verifiedBy: string | null;
-  } | null;
-}>;
-
-// Source: src/sanity/lib/queries.ts
-// Variable: COLLABORATIONS_QUERY
-// Query: *[_type == "collaboration"] | order(displayOrder asc) {  _id,  name,  "slug": slug.current,  eraLabel,  startYear,  endYear,  relationshipType,  relationshipDescription,  image { asset, hotspot, crop },  imageAlt,  displayOrder,  featured,  verification { status, note, verifiedAt, verifiedBy }}
-export type COLLABORATIONS_QUERY_RESULT = Array<{
-  _id: string;
-  name: string | null;
-  slug: string | null;
-  eraLabel: string | null;
-  startYear: number | null;
-  endYear: number | null;
-  relationshipType:
-    | "collaboratedWith"
-    | "other"
-    | "performedWith"
-    | "recordedWith"
-    | "sharedBill"
-    | "touredWith"
-    | "unconfirmed"
-    | null;
-  relationshipDescription: string | null;
-  image: {
-    asset: SanityImageAssetReference | null;
-    hotspot: SanityImageHotspot | null;
-    crop: SanityImageCrop | null;
-  } | null;
-  imageAlt: string | null;
-  displayOrder: number | null;
-  featured: boolean | null;
-  verification: {
-    status: "unverified" | "verified" | null;
-    note: string | null;
-    verifiedAt: string | null;
-    verifiedBy: string | null;
-  } | null;
-}>;
 
 // Source: src/sanity/lib/queries.ts
 // Variable: GALLERY_CATEGORIES_QUERY
@@ -1780,7 +1502,7 @@ export type PRESS_ENTRIES_QUERY_RESULT = Array<{
 
 // Source: src/sanity/lib/queries.ts
 // Variable: PRESS_ENTRY_BY_SLUG_QUERY
-// Query: *[_type == "pressEntry" && slug.current == $slug][0]{    ...{  _id,  title,  "slug": slug.current,  entryType,  excerpt,  coverImage { asset, hotspot, crop },  coverAlt,  publicationName,  authorName,  publishedAt,  externalUrl,  featured,  verification { status, note, verifiedAt, verifiedBy }},    body,    relatedAlbum-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge and pages like /contact can list every  // active commitment without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }},    seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex}  }
+// Query: *[_type == "pressEntry" && slug.current == $slug][0]{    ...{  _id,  title,  "slug": slug.current,  entryType,  excerpt,  coverImage { asset, hotspot, crop },  coverAlt,  publicationName,  authorName,  publishedAt,  externalUrl,  featured,  verification { status, note, verifiedAt, verifiedBy }},    body,    relatedAlbum-> {  _id,  title,  "slug": slug.current,  coverImage { asset, hotspot, crop },  coverAlt,  releaseDate,  releaseYear,  shortDescription,  availability,  featured,  formats[]{    id, label, formatType, price, currency, physical, enabled, displayOrder,    commerceEnabled, stripePriceId, stripeProductId, unitAmount,    r2ObjectKey, downloadFilename, contentType, approxFileSizeBytes, downloadEnabled,    commerceVerificationStatus,    verification { status, note, verifiedAt, verifiedBy }  },  // Included on the summary too (not just the detail payload) so catalogue  // cards can show the cause badge without a second per-album fetch.  donationCommitment{    enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,    organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,    verification { status, note, verifiedAt, verifiedBy }  },  verification { status, note, verifiedAt, verifiedBy }},    seo {  metaTitle,  metaDescription,  socialImage { asset, hotspot, crop },  canonicalUrl,  noIndex}  }
 export type PRESS_ENTRY_BY_SLUG_QUERY_RESULT = {
   _id: string;
   title: string | null;

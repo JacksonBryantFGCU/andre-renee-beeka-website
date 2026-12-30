@@ -66,54 +66,6 @@ export const galleryCollections: GalleryCollection[] = [
   },
 ];
 
-/** Square archival material shown on the Across the Years page. */
-export const roadCaseImages: GalleryImage[] = [
-  {
-    id: "lyric-sheet",
-    media: {
-      kind: "placeholder",
-      label: "Handwritten lyric sheet",
-      treatment: "archive",
-      ratio: "1/1",
-      caption: "Lyric sheet",
-      credit: "Credit placeholder",
-    },
-  },
-  {
-    id: "tape-logs",
-    media: {
-      kind: "placeholder",
-      label: "Tape boxes and session notes",
-      treatment: "archive",
-      ratio: "1/1",
-      caption: "Tape logs",
-      credit: "Credit placeholder",
-    },
-  },
-  {
-    id: "road-case",
-    media: {
-      kind: "placeholder",
-      label: "Worn equipment case",
-      treatment: "archive",
-      ratio: "1/1",
-      caption: "Road case",
-      credit: "Credit placeholder",
-    },
-  },
-  {
-    id: "show-bill",
-    media: {
-      kind: "placeholder",
-      label: "Old show poster",
-      treatment: "archive",
-      ratio: "1/1",
-      caption: "Show bill",
-      credit: "Credit placeholder",
-    },
-  },
-];
-
 /** /gallery page header, from the approved v3 gallery page. */
 export const galleryIntro = {
   eyebrow: "Contact sheets",

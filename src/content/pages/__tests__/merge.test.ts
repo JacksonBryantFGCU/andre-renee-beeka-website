@@ -64,6 +64,19 @@ describe("mergeContent", () => {
     expect(mergeContent(defaults, { tags: ["x", { _key: "k", _type: "t", section: "y" }] }).tags).toEqual(["x", "y"]);
   });
 
+  it("ignores links to pages the site no longer has", () => {
+    const nav = { cta: { label: "Gallery", href: "/gallery" }, links: [{ label: "Albums", href: "/albums" }] };
+    expect(
+      mergeContent(nav, {
+        cta: { label: "Get in Touch", href: "/contact/#form" },
+        links: [{ label: "Music", href: "/albums" }, { label: "Our Story", href: "/about" }],
+      }),
+    ).toEqual(nav);
+    expect(mergeContent(nav, { links: [{ label: "Music", href: "/albums" }] }).links).toEqual([
+      { label: "Music", href: "/albums" },
+    ]);
+  });
+
   it("keeps the placeholder frame until a photo is uploaded", () => {
     const merged = mergeContent(defaults, { hero: { media: { _type: "pageMedia", alt: "New label" } } });
     expect(merged.hero.media).toMatchObject({ kind: "placeholder", ratio: "4/5" });

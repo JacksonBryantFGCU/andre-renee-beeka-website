@@ -61,3 +61,13 @@ export async function getFeaturedGalleryImages(): Promise<GalleryImage[]> {
 
   return placeholderGalleryCollections.flatMap((c) => c.images).slice(0, 5);
 }
+
+/**
+ * Photographs for the home page strip: the ones marked Featured first, then
+ * the rest of the gallery in order. Never videos or placeholder frames.
+ */
+export async function getHomePagePhotos(): Promise<GalleryImage[]> {
+  const [featured, all] = await Promise.all([getFeaturedGalleryImages(), getGalleryImages()]);
+  const photos = [...featured, ...all].filter((item) => item.media.kind === "image" && !item.video);
+  return [...new Map(photos.map((item) => [item.id, item])).values()];
+}

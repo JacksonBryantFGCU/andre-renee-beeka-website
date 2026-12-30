@@ -40,14 +40,6 @@ export const structure: StructureResolver = (S) =>
       S.divider(),
 
       S.listItem()
-        .title('Artists')
-        .child(
-          S.documentTypeList('artistProfile')
-            .title('Artists')
-            .defaultOrdering([{ field: 'displayOrder', direction: 'asc' }]),
-        ),
-
-      S.listItem()
         .title('Albums')
         .child(
           S.list()
@@ -97,14 +89,6 @@ export const structure: StructureResolver = (S) =>
         ),
 
       S.listItem()
-        .title('Collaborations')
-        .child(
-          S.documentTypeList('collaboration')
-            .title('Collaborations')
-            .defaultOrdering([{ field: 'displayOrder', direction: 'asc' }]),
-        ),
-
-      S.listItem()
         .title('Gallery')
         .child(
           S.documentTypeList('galleryImage')
@@ -145,6 +129,8 @@ export const structure: StructureResolver = (S) =>
 
       S.divider(),
 
+      // Artists and Collaborations are left out: no page shows them any more.
+      // Their documents are kept in the dataset.
       // Any future document type not explicitly placed above still appears
       // here, minus the singletons already listed.
       ...S.documentTypeListItems().filter(

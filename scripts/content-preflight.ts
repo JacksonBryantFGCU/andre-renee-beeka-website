@@ -67,7 +67,7 @@ async function main() {
   const { counts } = collected;
 
   console.log(
-    `${TAG} evaluating albums=${counts.albums} artists=${counts.artists} collaborations=${counts.collaborations} galleryCollections=${counts.galleryCollections} pressEntries=${counts.pressEntries}`,
+    `${TAG} evaluating albums=${counts.albums} galleryCollections=${counts.galleryCollections} pressEntries=${counts.pressEntries}`,
   );
   console.log(`${TAG} playablePublicPreview=${collected.hasPlayablePreview}`);
   console.log(`${TAG} tracksOfferedIndividually=${collected.tracksOfferedIndividually}`);

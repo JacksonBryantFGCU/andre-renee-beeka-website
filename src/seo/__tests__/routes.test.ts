@@ -15,11 +15,8 @@ describe("PUBLIC_ROUTES", () => {
     expect(paths).toEqual([
       "/",
       "/albums",
-      "/about",
-      "/across-the-years",
       "/gallery",
       "/press",
-      "/contact",
     ]);
     expect(new Set(paths).size).toBe(paths.length);
   });
@@ -59,7 +56,7 @@ describe("isIndexablePath", () => {
   });
 
   it("excludes API routes", () => {
-    for (const path of ["/api", "/api/checkout", "/api/download", "/api/contact", "/api/stripe/webhook"]) {
+    for (const path of ["/api", "/api/checkout", "/api/download", "/api/stripe/webhook"]) {
       expect(isIndexablePath(path)).toBe(false);
     }
   });
@@ -77,7 +74,7 @@ describe("isIndexablePath", () => {
   });
 
   it("allows the public routes", () => {
-    for (const path of ["/", "/albums", "/albums/two-rivers", "/about", "/gallery"]) {
+    for (const path of ["/", "/albums", "/albums/two-rivers", "/press", "/gallery"]) {
       expect(isIndexablePath(path)).toBe(true);
     }
   });
