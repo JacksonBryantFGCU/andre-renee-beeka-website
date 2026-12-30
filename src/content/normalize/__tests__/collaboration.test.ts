@@ -17,6 +17,19 @@ describe("normalizeCollaboration", () => {
     expect(entry({}).articleUrl).toBeUndefined();
   });
 
+  it("hides the sample wording seeded into Studio, and keeps real text", () => {
+    const sample = entry({
+      eraLabel: "Placeholder era",
+      relationshipDescription: "Toured with (unconfirmed placeholder relationship).",
+    });
+    expect(sample.era).toBe("");
+    expect(sample.description).toBeUndefined();
+    expect(entry({ eraLabel: "1997", relationshipDescription: "Carnegie Hall" })).toMatchObject({
+      era: "1997",
+      description: "Carnegie Hall",
+    });
+  });
+
   it("never presents an unconfirmed relationship as verified", () => {
     expect(
       entry({ relationshipType: "unconfirmed", verification: { status: "verified" } as Entry["verification"] }).verification,
