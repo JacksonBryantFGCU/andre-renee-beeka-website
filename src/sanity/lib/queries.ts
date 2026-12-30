@@ -235,3 +235,29 @@ export const PRESS_ENTRY_BY_SLUG_QUERY = defineQuery(/* groq */ `
     seo ${seoFields}
   }
 `);
+
+/* -------------------------------------------------------------------------- */
+/* Artists page                                                               */
+/* -------------------------------------------------------------------------- */
+
+const collaborationFields = /* groq */ `{
+  _id,
+  name,
+  "slug": slug.current,
+  eraLabel,
+  startYear,
+  endYear,
+  relationshipType,
+  relationshipDescription,
+  article,
+  articleUrl,
+  image ${imageFields},
+  imageAlt,
+  displayOrder,
+  verification ${verificationFields}
+}`;
+
+export const COLLABORATIONS_QUERY = defineQuery(/* groq */ `
+  *[_type == "collaboration"] | order(displayOrder asc) ${collaborationFields}
+`);
+

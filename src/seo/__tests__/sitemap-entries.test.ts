@@ -13,6 +13,7 @@ describe("buildSitemapEntries", () => {
     expect(urls(ORIGIN, [])).toEqual([
       ORIGIN,
       `${ORIGIN}/albums`,
+      `${ORIGIN}/artists`,
       `${ORIGIN}/gallery`,
       `${ORIGIN}/press`,
     ]);
@@ -77,6 +78,6 @@ describe("buildSitemapEntries", () => {
   });
 
   it("still lists the fixed routes when the catalogue is empty", () => {
-    expect(urls(ORIGIN, [])).toHaveLength(4);
+    expect(urls(ORIGIN, [])).toHaveLength(5);
   });
 });

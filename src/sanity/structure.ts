@@ -96,6 +96,16 @@ export const structure: StructureResolver = (S) =>
             .defaultOrdering([{ field: 'displayOrder', direction: 'asc' }]),
         ),
 
+      // The musicians on the Artists page. The type keeps its original name,
+      // `collaboration`, so existing entries carry over.
+      S.listItem()
+        .title('Artists')
+        .child(
+          S.documentTypeList('collaboration')
+            .title('Artists')
+            .defaultOrdering([{ field: 'displayOrder', direction: 'asc' }]),
+        ),
+
       S.listItem()
         .title('Press & Stories')
         .child(
@@ -129,8 +139,8 @@ export const structure: StructureResolver = (S) =>
 
       S.divider(),
 
-      // Artists and Collaborations are left out: no page shows them any more.
-      // Their documents are kept in the dataset.
+      // `artistProfile` (Andre and Renee's own biographies) is left out: no
+      // page shows it any more. Its documents are kept in the dataset.
       // Any future document type not explicitly placed above still appears
       // here, minus the singletons already listed.
       ...S.documentTypeListItems().filter(

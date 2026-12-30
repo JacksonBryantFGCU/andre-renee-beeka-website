@@ -211,9 +211,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Pages removed when the site was simplified. Temporary, so browsers do
+      // Pages removed or renamed when the site was simplified. Temporary, so browsers do
       // not remember it if one of them ever comes back.
-      ...RETIRED_PATHS.map((source) => ({ source, destination: "/", permanent: false })),
+      ...RETIRED_PATHS.map((source) => ({
+        source,
+        destination: source === "/across-the-years" ? "/artists" : "/",
+        permanent: false,
+      })),
       {
         // Studio moved to named workspaces (/studio/site and /studio/practice
         // — see sanity.config.ts). Keep bookmarks and links in the old

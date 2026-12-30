@@ -166,7 +166,8 @@ export function buildMusicAlbumJsonLd(
   return node;
 }
 
-/** The cover URL usable as `image`, or `null` for placeholder frames. */
+/** The absolute cover URL usable as `image`, or `null` for placeholder frames. */
 export function verifiedImageUrl(media: MediaAsset): string | null {
-  return media.kind === "image" ? media.src : null;
+  if (media.kind !== "image") return null;
+  return media.src.startsWith("/") ? absoluteUrl(media.src) : media.src;
 }

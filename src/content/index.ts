@@ -24,3 +24,4 @@ export {
 } from "./albums";
 export { getFeaturedGalleryImages, getGalleryCollections, getGalleryImages, getHomePagePhotos } from "./gallery";
 export { getFeaturedPressEntries, getPressEntries, getPressEntryBySlug } from "./press";
+export { getCollaborations } from "./collaborations";

@@ -15,6 +15,7 @@ describe("PUBLIC_ROUTES", () => {
     expect(paths).toEqual([
       "/",
       "/albums",
+      "/artists",
       "/gallery",
       "/press",
     ]);

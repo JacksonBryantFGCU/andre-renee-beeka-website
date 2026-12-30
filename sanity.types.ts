@@ -95,6 +95,28 @@ export type GalleryPage = {
   };
 };
 
+export type ArtistsPage = {
+  _id: string;
+  _type: "artistsPage";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  hero?: {
+    eyebrow?: string;
+    title?: string;
+    body?: string;
+  };
+  list?: {
+    pendingLabel?: string;
+    readLabel?: string;
+    externalLabel?: string;
+    note?: string;
+  };
+  seo?: {
+    description?: string;
+  };
+};
+
 export type MusicPage = {
   _id: string;
   _type: "musicPage";
@@ -367,6 +389,8 @@ export type Collaboration = {
     | "collaboratedWith"
     | "other";
   relationshipDescription?: string;
+  article?: string;
+  articleUrl?: string;
   image?: {
     asset?: SanityImageAssetReference;
     media?: unknown;
@@ -726,6 +750,7 @@ export type AllSanitySchemaTypes =
   | SiteNavigation
   | PressPage
   | GalleryPage
+  | ArtistsPage
   | MusicPage
   | HomePage
   | SanityImageAssetReference
@@ -1630,3 +1655,40 @@ export type PRESS_ENTRY_BY_SLUG_QUERY_RESULT = {
     noIndex: boolean | null;
   } | null;
 } | null;
+
+// Source: src/sanity/lib/queries.ts
+// Variable: COLLABORATIONS_QUERY
+// Query: *[_type == "collaboration"] | order(displayOrder asc) {  _id,  name,  "slug": slug.current,  eraLabel,  startYear,  endYear,  relationshipType,  relationshipDescription,  article,  articleUrl,  image { asset, hotspot, crop },  imageAlt,  displayOrder,  verification { status, note, verifiedAt, verifiedBy }}
+export type COLLABORATIONS_QUERY_RESULT = Array<{
+  _id: string;
+  name: string | null;
+  slug: string | null;
+  eraLabel: string | null;
+  startYear: number | null;
+  endYear: number | null;
+  relationshipType:
+    | "collaboratedWith"
+    | "other"
+    | "performedWith"
+    | "recordedWith"
+    | "sharedBill"
+    | "touredWith"
+    | "unconfirmed"
+    | null;
+  relationshipDescription: string | null;
+  article: string | null;
+  articleUrl: string | null;
+  image: {
+    asset: SanityImageAssetReference | null;
+    hotspot: SanityImageHotspot | null;
+    crop: SanityImageCrop | null;
+  } | null;
+  imageAlt: string | null;
+  displayOrder: number | null;
+  verification: {
+    status: "unverified" | "verified" | null;
+    note: string | null;
+    verifiedAt: string | null;
+    verifiedBy: string | null;
+  } | null;
+}>;

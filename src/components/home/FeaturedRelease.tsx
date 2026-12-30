@@ -1,5 +1,6 @@
 import { Section } from "@/components/layout/Section";
 import { Button } from "@/components/ui/Button";
+import { DonationDisclosure } from "@/components/ui/DonationDisclosure";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
 import { Meta } from "@/components/ui/Meta";
@@ -13,8 +14,7 @@ import { FlipCover } from "./FlipCover";
 /**
  * The featured album, with a cover that flips to show its contributors.
  *
- * The buy button appears only once the album can actually be bought here. The
- * album page carries the purchase options and any donation terms.
+ * The buy button is disabled, with a note, until the album can be bought.
  */
 export function FeaturedRelease({
   album,
@@ -23,6 +23,7 @@ export function FeaturedRelease({
   album: Album;
   content?: PageContent<"homePage">["featuredRelease"];
 }) {
+  const commitment = album.donationCommitment;
   const purchaseEnabled = album.purchase.kind === "external";
 
   return (
@@ -64,11 +65,25 @@ export function FeaturedRelease({
               <Button external href={album.purchase.href} size="lg">
                 {content.buyLabel}
               </Button>
-            ) : null}
+            ) : (
+              <Button disabled size="lg">
+                {content.buyLabel}
+              </Button>
+            )}
             <Button href={`/albums/${album.slug}`} size="lg" variant="outline">
               {content.viewLabel}
             </Button>
           </div>
+
+          {purchaseEnabled ? null : (
+            <Meta className="mt-[12px] block text-graphite" size="sm">
+              {album.purchase.note}
+            </Meta>
+          )}
+
+          {commitment ? (
+            <DonationDisclosure className="mt-[32px]" commitment={commitment} />
+          ) : null}
         </Reveal>
       </div>
     </Section>

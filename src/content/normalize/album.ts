@@ -13,6 +13,7 @@ import type {
   AlbumFormat,
   Contributor,
   DonationCommitment,
+  MediaAsset,
   StreamingLink,
   Track,
 } from "@/data/types";
@@ -271,6 +272,20 @@ export function normalizeAlbumDetail(sanity: SanityAlbumDetail): Album {
   });
 }
 
+/**
+ * Covers retouched for the site, by the Sanity asset each one replaces.
+ * Uploading a different cover in Studio changes the asset, so the upload wins.
+ */
+const RETOUCHED_COVERS: Record<string, string> = {
+  // Cafe Beeka, with smaller, dark gray lettering on the car.
+  "image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png": "/images/cafe-beeka-cover.jpg",
+};
+
+function withRetouchedCover(assetRef: string | undefined, cover: MediaAsset): MediaAsset {
+  const src = assetRef ? RETOUCHED_COVERS[assetRef] : undefined;
+  return src && cover.kind === "image" ? { ...cover, src } : cover;
+}
+
 function normalizeAlbumCommon(
   sanity: SanityAlbum,
   extra: {
@@ -312,11 +327,14 @@ function normalizeAlbumCommon(
     featuredPreviewTrackId: resolveFeaturedPreviewTrackId(tracks, extra.featuredPreviewTrackId),
     credits: normalizeCredits(extra.credits),
     contributors: normalizeContributors(extra.contributors),
-    cover: toMediaAsset(sanity.coverImage, sanity.coverAlt, {
-      treatment: "neutral",
-      ratio: "4/5",
-      fallbackLabel: `${title} album cover`,
-    }),
+    cover: withRetouchedCover(
+      sanity.coverImage?.asset?._ref,
+      toMediaAsset(sanity.coverImage, sanity.coverAlt, {
+        treatment: "neutral",
+        ratio: "4/5",
+        fallbackLabel: `${title} album cover`,
+      }),
+    ),
     donationCommitmentId: donation?.id,
     donationCommitment: donation ?? undefined,
     purchase: normalizePurchase(extra.purchase),

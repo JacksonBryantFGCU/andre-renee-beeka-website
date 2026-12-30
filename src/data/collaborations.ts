@@ -4,22 +4,31 @@ const PENDING =
   "Reference material only. The artists must confirm the exact relationship, dates, and any restrictions before publication. Nothing here implies endorsement.";
 
 /**
- * "Across the Years" entries.
+ * Musicians on the Artists page.
  *
  * These name real public figures and are ALL unverified. The UI must keep the
  * "to be confirmed" labelling on every entry.
  */
 export const collaborations: Collaboration[] = [
-  { id: "mandrill", name: "Mandrill", era: "Placeholder era", relationship: "Performed with", verification: "unverified", verificationNote: PENDING },
-  { id: "santana", name: "Santana", era: "Placeholder era", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
-  { id: "kool-and-the-gang", name: "Kool & the Gang", era: "Placeholder era", relationship: "Performed with", verification: "unverified", verificationNote: PENDING },
-  { id: "leon-russell", name: "Leon Russell", era: "Placeholder era", relationship: "Recorded with", verification: "unverified", verificationNote: PENDING },
-  { id: "bb-king", name: "B.B. King", era: "Placeholder era", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
-  { id: "john-entwistle", name: "John Entwistle", era: "Placeholder era", relationship: "Collaborated with", verification: "unverified", verificationNote: PENDING },
-  { id: "gregg-allman", name: "Gregg Allman", era: "Placeholder era", relationship: "Toured with", verification: "unverified", verificationNote: PENDING },
-  { id: "eric-clapton", name: "Eric Clapton", era: "Placeholder era", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
-  { id: "pete-townshend", name: "Pete Townshend", era: "Placeholder era", relationship: "Collaborated with", verification: "unverified", verificationNote: PENDING },
+  { id: "mandrill", name: "Mandrill", era: "", relationship: "Performed with", verification: "unverified", verificationNote: PENDING },
+  { id: "santana", name: "Santana", era: "", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
+  { id: "kool-and-the-gang", name: "Kool & the Gang", era: "", relationship: "Performed with", verification: "unverified", verificationNote: PENDING },
+  { id: "leon-russell", name: "Leon Russell", era: "", relationship: "Recorded with", verification: "unverified", verificationNote: PENDING },
+  { id: "bb-king", name: "B.B. King", era: "", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
+  { id: "john-entwistle", name: "John Entwistle", era: "", relationship: "Collaborated with", verification: "unverified", verificationNote: PENDING },
+  { id: "gregg-allman", name: "Gregg Allman", era: "", relationship: "Toured with", verification: "unverified", verificationNote: PENDING },
+  { id: "eric-clapton", name: "Eric Clapton", era: "", relationship: "Shared the bill with", verification: "unverified", verificationNote: PENDING },
+  { id: "pete-townshend", name: "Pete Townshend", era: "", relationship: "Collaborated with", verification: "unverified", verificationNote: PENDING },
 ];
 
-export const collaborationEditorialNote =
-  "The names above are reference material supplied for design purposes. Before publication, each requires the artists to confirm the exact nature of the relationship — performed with, recorded with, toured with, shared the bill with, or collaborated with — along with dates and any restrictions. Nothing on this page implies endorsement, friendship, or an ongoing association.";
+export const artistsContent = {
+  eyebrow: "On stage and in the studio",
+  title: "Artists",
+  body: "Stories and photographs of Andre and Renee Beeka with the musicians they have worked beside.",
+  pendingLabel: "to be confirmed",
+  readLabel: "Read the article",
+  externalLabel: "Read the full article",
+  note: "Connections marked “to be confirmed” are still being checked with the artists. Nothing here implies endorsement.",
+  seoDescription:
+    "Articles and photographs of Andre and Renee Beeka with the musicians they have worked beside.",
+};

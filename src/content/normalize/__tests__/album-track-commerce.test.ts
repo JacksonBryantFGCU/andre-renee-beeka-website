@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getCommerceConfigStatusMock } = vi.hoisted(() => ({
   getCommerceConfigStatusMock: vi.fn(() => "foundationConfigured"),
@@ -205,5 +205,30 @@ describe("normalizeAlbumDetail — contributors", () => {
 
   it("is empty when nobody has been added", () => {
     expect(normalizeAlbumDetail(sanityAlbum([])).contributors).toEqual([]);
+  });
+});
+
+describe("normalizeAlbumDetail — retouched cover", () => {
+  const cover = (ref: string) =>
+    normalizeAlbumDetail({
+      ...sanityAlbum([]),
+      coverImage: { asset: { _ref: ref, _type: "reference" } },
+      coverAlt: "Cover",
+    } as SanityAlbumDetail).cover;
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SANITY_PROJECT_ID", "abc12345");
+    vi.stubEnv("NEXT_PUBLIC_SANITY_DATASET", "production");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("replaces only the original Cafe Beeka cover, so a new upload wins", () => {
+    expect(cover("image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png")).toMatchObject({
+      src: "/images/cafe-beeka-cover.jpg",
+      alt: "Cover",
+    });
+    expect(cover("image-0123456789abcdef0123456789abcdef01234567-1030x1294-png")).toMatchObject({
+      src: expect.stringContaining("cdn.sanity.io"),
+    });
   });
 });

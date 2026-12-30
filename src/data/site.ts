@@ -20,6 +20,7 @@ export const siteSettings: SiteSettings = {
 /** Header navigation. Home is reached through the wordmark. */
 export const primaryNav: NavItem[] = [
   { label: "Albums", href: "/albums" },
+  { label: "Artists", href: "/artists" },
   { label: "Gallery", href: "/gallery" },
   { label: "Press & Stories", href: "/press" },
 ];
@@ -28,7 +29,8 @@ export const primaryNav: NavItem[] = [
 export const footerNav: NavItem[] = primaryNav;
 
 /**
- * Pages this site used to have. Their addresses redirect to the home page
+ * Pages this site used to have. Their addresses redirect to the home page, or
+ * to /artists for /across-the-years, which it replaced
  * (next.config.ts), and links to them saved in Sanity are ignored
  * (src/content/pages/merge.ts).
  */

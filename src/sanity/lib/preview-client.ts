@@ -38,7 +38,8 @@ const EDITABLE_TEXT_FIELDS = new Set([
   "shortBiography",
   "fullBiography",
   "featuredQuote",
-  // Across the Years
+  // Artists page
+  "article",
   "eraLabel",
   "relationshipDescription",
   // Press & stories
@@ -69,12 +70,10 @@ const EDITABLE_TEXT_FIELDS = new Set([
  */
 const PAGE_DOCUMENT_TYPES = new Set([
   "homePage",
-  "aboutPage",
   "musicPage",
-  "yearsPage",
+  "artistsPage",
   "galleryPage",
   "pressPage",
-  "contactPage",
   "siteNavigation",
 ]);
 const PAGE_UNMARKED_KEYS = new Set(["href", "section", "seo"]);

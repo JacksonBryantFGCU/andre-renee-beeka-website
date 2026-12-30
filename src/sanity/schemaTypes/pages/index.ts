@@ -1,5 +1,6 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
 import {
+  artistsPageDefaults,
   galleryPageDefaults,
   HOME_SECTIONS,
   homePageDefaults,
@@ -104,6 +105,14 @@ export const musicPage = definePage({
   sectionTitles: { catalog: "Music page (top)", albumPage: "Album page labels" },
 });
 
+export const artistsPage = definePage({
+  name: "artistsPage",
+  title: "Artists page",
+  description: "Text on the Artists page. The musicians, photos and articles are in the Artists folder.",
+  defaults: artistsPageDefaults,
+  sectionTitles: { hero: "Top of page", list: "List of artists", seo: "Search engines (Google)" },
+});
+
 export const galleryPage = definePage({
   name: "galleryPage",
   title: "Gallery page",
@@ -128,5 +137,5 @@ export const siteNavigation = definePage({
   sectionTitles: { header: "Top menu", footer: "Footer", notFound: "Page not found (404)" },
 });
 
-export const PAGE_TYPES = [homePage, musicPage, galleryPage, pressPage, siteNavigation];
+export const PAGE_TYPES = [homePage, musicPage, artistsPage, galleryPage, pressPage, siteNavigation];
 export const PAGE_TYPE_NAMES = PAGE_TYPES.map((t) => t.name);

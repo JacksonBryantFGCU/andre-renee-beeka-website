@@ -2,7 +2,7 @@ import { defineField, defineType } from "sanity";
 
 export const artistProfile = defineType({
   name: "artistProfile",
-  title: "Artist Profile",
+  title: "Andre & Renee profile (not shown)",
   type: "document",
   groups: [
     { name: "basics", title: "Basics" },

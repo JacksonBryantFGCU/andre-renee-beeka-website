@@ -14,6 +14,7 @@ export const resolve: PresentationPluginOptions["resolve"] = {
   mainDocuments: defineDocuments([
     { route: "/", filter: `_id == "homePage"` },
     { route: "/albums", filter: `_id == "musicPage"` },
+    { route: "/artists", filter: `_id == "artistsPage"` },
     { route: "/gallery", filter: `_id == "galleryPage"` },
     { route: "/press", filter: `_id == "pressPage"` },
     {
@@ -27,6 +28,7 @@ export const resolve: PresentationPluginOptions["resolve"] = {
       message: "The album-page labels appear on every album page",
       locations: [{ title: "Music", href: "/albums" }],
     }),
+    artistsPage: defineLocations({ locations: [{ title: "Artists", href: "/artists" }] }),
     galleryPage: defineLocations({ locations: [{ title: "Gallery", href: "/gallery" }] }),
     pressPage: defineLocations({ locations: [{ title: "Press & Stories", href: "/press" }] }),
     siteNavigation: defineLocations({
@@ -57,6 +59,10 @@ export const resolve: PresentationPluginOptions["resolve"] = {
           { title: "Home page", href: "/" },
         ],
       }),
+    }),
+    collaboration: defineLocations({
+      select: { title: "name" },
+      resolve: () => ({ locations: [{ title: "Artists", href: "/artists" }] }),
     }),
     pressEntry: defineLocations({
       select: { title: "title" },

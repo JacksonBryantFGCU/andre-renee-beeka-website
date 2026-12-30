@@ -30,6 +30,7 @@ do not read from Sanity yet** — every page still imports from
 | `/` | Homepage: hero, featured release (its cover flips to list contributors), photo strip, press preview |
 | `/albums` | Album catalog grid |
 | `/albums/[slug]` | Album detail: artwork, format/quantity selection, track list, credits, related albums. Availability states: `available` (with or without a donation cause), `soldOut`, `comingSoon`; unknown slugs render the album `not-found` page |
+| `/artists` | Musicians Andre and Renee have worked with, each with a photo and an article (Studio → Artists) |
 | `/gallery` | Photograph and video collections with sticky category tabs and a keyboard-accessible lightbox |
 | `/press` | Press and story listing |
 | `/design-system` | Internal reference for tokens/components. `noindex`, not linked from public nav |
@@ -331,9 +332,9 @@ Stripe/R2 **digital-commerce foundation** exists server-side (see
 [Digital commerce architecture](#digital-commerce-architecture)) but does
 not yet power any customer-facing purchase or download.
 
-**There is no contact form.** The contact, Our Story, and Across the Years
-pages were removed when the site was simplified; their addresses redirect to
-`/`, and saved Studio links to them are ignored (`RETIRED_PATHS` in
+**There is no contact form.** The contact and Our Story pages
+were removed when the site was simplified, and Across the Years became
+`/artists`; the old addresses redirect, and saved Studio links to them are ignored (`RETIRED_PATHS` in
 `src/data/site.ts`). The way to get in touch is the contact email in Studio →
 Site Settings, which shows in the footer and beside failed downloads.
 

@@ -16,6 +16,7 @@
  * approved wording stays in one place.
  */
 import { catalogIntro } from "../../data/albums";
+import { artistsContent } from "../../data/collaborations";
 import { galleryIntro, galleryMeta } from "../../data/gallery";
 import { contactSheetContent, featuredContent, heroContent, pressPreviewContent } from "../../data/home";
 import { pressIntro, pressUnavailableLabel } from "../../data/press";
@@ -80,6 +81,21 @@ export const musicPageDefaults = {
   },
 };
 
+export const artistsPageDefaults = {
+  hero: {
+    eyebrow: artistsContent.eyebrow,
+    title: artistsContent.title,
+    body: artistsContent.body,
+  },
+  list: {
+    pendingLabel: artistsContent.pendingLabel,
+    readLabel: artistsContent.readLabel,
+    externalLabel: artistsContent.externalLabel,
+    note: artistsContent.note,
+  },
+  seo: { description: artistsContent.seoDescription },
+};
+
 export const galleryPageDefaults = {
   hero: {
     eyebrow: galleryIntro.eyebrow,
@@ -120,6 +136,7 @@ export const siteNavigationDefaults = {
 export const PAGE_DEFAULTS = {
   homePage: homePageDefaults,
   musicPage: musicPageDefaults,
+  artistsPage: artistsPageDefaults,
   galleryPage: galleryPageDefaults,
   pressPage: pressPageDefaults,
   siteNavigation: siteNavigationDefaults,

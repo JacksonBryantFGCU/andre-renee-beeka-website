@@ -24,7 +24,7 @@ export function Stagger({
   as = "div",
   step = staggerTokens.base,
   delayChildren = 0,
-  amount,
+  amount = 0,
   onMount = false,
   className,
   "aria-label": ariaLabel,
@@ -35,6 +35,11 @@ export function Stagger({
   step?: number;
   /** Seconds before the first child starts. */
   delayChildren?: number;
+  /**
+   * Share of the group that must be on screen before it starts. Zero, because
+   * a long list can be so tall that no larger share ever fits on a phone, and
+   * its cards would then stay hidden.
+   */
   amount?: number;
   /** Runs on mount rather than on viewport entry — see `Reveal`. */
   onMount?: boolean;
@@ -56,7 +61,7 @@ export function Stagger({
     ? { animate: "visible" as const }
     : {
         whileInView: "visible" as const,
-        viewport: { ...viewport, ...(amount === undefined ? {} : { amount }) },
+        viewport: { ...viewport, amount },
       };
 
   return (

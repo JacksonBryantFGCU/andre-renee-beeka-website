@@ -278,7 +278,7 @@ export type CollaborationRelationship =
   | "Collaborated with";
 
 /**
- * An entry in "Across the Years".
+ * A musician on the Artists page.
  *
  * Every entry names a real public figure and is UNVERIFIED. The artists must
  * confirm the exact relationship, dates, and any restrictions before publication.
@@ -290,6 +290,14 @@ export interface Collaboration extends Verifiable {
   /** Period label, e.g. "Placeholder era". */
   era: string;
   relationship: CollaborationRelationship;
+  /** One or two sentences about the connection. */
+  description?: string;
+  /** Left out until a photograph has been uploaded. */
+  image?: MediaAsset;
+  /** The article, one item per paragraph. */
+  article?: string[];
+  /** Where the article was published, when it lives on another site. */
+  articleUrl?: string;
 }
 
 /* -------------------------------------------------------------------------- */

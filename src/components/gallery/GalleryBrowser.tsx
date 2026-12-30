@@ -8,8 +8,6 @@ import type { GalleryCollection } from "@/data/types";
 import { Container } from "@/components/layout/Container";
 import { PlaceholderMedia } from "@/components/media/PlaceholderMedia";
 import { galleryIntro } from "@/data/gallery";
-import { stagger } from "@/motion/config";
-import { Stagger, StaggerItem } from "@/motion/Stagger";
 import { GalleryLightbox } from "./GalleryLightbox";
 import { GalleryVideo } from "./GalleryVideo";
 import {
@@ -152,21 +150,15 @@ export function GalleryBrowser({
             the page, so no photograph can leave a hole. One column on mobile.
             See justified-layout.ts.
 
-            Keyed by collection so switching category replays the stagger —
-            the grid is a different set of photographs, not a reordering, and
-            it should read that way. */}
-        <Stagger
-          className="flex flex-wrap items-start justify-center gap-[16px]"
-          key={collection.id}
-          step={stagger.tight}
-        >
+            No entrance animation, and every photograph loads with the page: a
+            reveal tied to scrolling left this tall grid blank until the
+            reader was far down it. */}
+        <div className="flex flex-wrap items-start justify-center gap-[16px]">
           {images.map((image, index) => (
-            <StaggerItem
-              as="figure"
+            <figure
               className="m-0 w-full md:w-(--tile-md) lg:w-(--tile-lg)"
               key={image.id}
               style={tiles[index].style}
-              variant="scaleIn"
             >
               {/* The clip is on the button so the frame can scale past a fixed
                   edge without the tile itself changing size — no layout shift
@@ -195,6 +187,7 @@ export function GalleryBrowser({
                   <PlaceholderMedia
                     aspect={tiles[index].aspect}
                     className={tileMotion}
+                    eager
                     media={image.media}
                     sizes={tiles[index].sizes}
                   />
@@ -219,9 +212,9 @@ export function GalleryBrowser({
                 {image.media.caption}
                 {image.media.credit ? ` · ${image.media.credit}` : null}
               </figcaption>
-            </StaggerItem>
+            </figure>
           ))}
-        </Stagger>
+        </div>
       </Container>
 
       {/* The viewer's enter and exit animate; every one of its accessibility

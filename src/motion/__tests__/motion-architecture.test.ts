@@ -238,6 +238,13 @@ describe("scrolling is never taken over", () => {
     expect(css).not.toContain("scroll-behavior: smooth");
   });
 
+  it("never holds gallery photographs back behind a scroll reveal", () => {
+    const source = read(path.join(SRC, "components/gallery/GalleryBrowser.tsx"));
+
+    expect(source).not.toMatch(/<(Stagger|StaggerItem|Reveal)\b/);
+    expect(source).toMatch(/^\s+eager$/m);
+  });
+
   it("keeps scroll-linked motion to the one approved place", () => {
     const users = SOURCE_FILES.filter((file) => read(file).includes("useScroll("));
 

@@ -1,13 +1,13 @@
 import { defineField, defineType } from "sanity";
 
 /**
- * "Across the Years" entries. These name real public figures and default to
+ * Musicians on the Artists page. These name real public figures and default to
  * `unconfirmed`. The relationship type must never silently render as
  * confirmed — the frontend normalizer keeps unconfirmed labelling visible.
  */
 export const collaboration = defineType({
   name: "collaboration",
-  title: "Collaboration",
+  title: "Artist",
   type: "document",
   groups: [
     { name: "basics", title: "Basics" },
@@ -18,7 +18,7 @@ export const collaboration = defineType({
       name: "name",
       title: "Name",
       group: "basics",
-      description: "The person, band or venue, e.g. \"B.B. King\" or \"The Bitter End\".",
+      description: "The musician or band, e.g. \"B.B. King\".",
       type: "string",
       validation: (rule) => rule.required(),
     }),
@@ -42,7 +42,7 @@ export const collaboration = defineType({
       name: "startYear",
       title: "Start year",
       group: "basics",
-      description: "The year it began. Used to place the entry on the timeline.",
+      description: "The year it began. Shown if the era label is empty.",
       type: "number",
       validation: (rule) => rule.integer(),
     }),
@@ -85,21 +85,37 @@ export const collaboration = defineType({
       name: "relationshipDescription",
       title: "Relationship description",
       group: "basics",
-      description: "One or two sentences about the connection, shown on the Across the Years page.",
+      description: "One or two sentences about the connection, shown under the name on the Artists page.",
       type: "text",
       rows: 2,
     }),
     defineField({
-      name: "image",
-      title: "Image",
+      name: "article",
+      title: "Article",
       group: "basics",
-      description: "Optional photo for this entry.",
+      description: "The article about Beeka and this artist. Leave an empty line between paragraphs.",
+      type: "text",
+      rows: 14,
+    }),
+    defineField({
+      name: "articleUrl",
+      title: "Article link",
+      group: "basics",
+      description: "Optional. If the article is on another website, paste its address here.",
+      type: "url",
+      validation: (rule) => rule.uri({ scheme: ["http", "https"] }),
+    }),
+    defineField({
+      name: "image",
+      title: "Photo",
+      group: "basics",
+      description: "A photo of Andre or Renee with this artist.",
       type: "image",
       options: { hotspot: true },
     }),
     defineField({
       name: "imageAlt",
-      title: "Image alt text",
+      title: "Describe the photo",
       group: "basics",
       description: "A short description of the photo for screen readers.",
       type: "string",
@@ -116,7 +132,7 @@ export const collaboration = defineType({
       name: "featured",
       title: "Featured",
       group: "basics",
-      description: "Turn on to show this entry in the Across the Years preview on the home page (up to 6 are shown).",
+      hidden: true,
       type: "boolean",
       initialValue: false,
     }),
