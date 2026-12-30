@@ -6,8 +6,6 @@ import { Container } from "./Container";
 import { MobileMenu } from "./MobileMenu";
 import { NavLink } from "./NavLink";
 
-const SHOP_HREF = "/albums";
-
 function Wordmark({ preview, settings }: { preview: boolean; settings: SiteSettings }) {
   const content = (
     <>
@@ -44,12 +42,10 @@ export function SiteHeader({
   preview = false,
   settings = placeholderSiteSettings,
   links = primaryNav,
-  shopLabel = "Shop Albums",
 }: {
   preview?: boolean;
-  /** Menu links and button text — editable in Studio → Pages → Menus & 404 page. */
+  /** Menu links — editable in Studio → Pages → Menus & 404 page. */
   links?: typeof primaryNav;
-  shopLabel?: string;
   /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
   settings?: SiteSettings;
 }) {
@@ -74,12 +70,6 @@ export function SiteHeader({
               {item.label}
             </NavLink>
           ))}
-          <Link
-            className="border border-cream bg-cream px-[20px] py-[12px] text-[15px] font-semibold text-amp-black transition-[background-color,transform] duration-200 hover:bg-sleeve active:translate-y-px"
-            href={SHOP_HREF}
-          >
-            {shopLabel}
-          </Link>
         </nav>
 
         {preview ? (
@@ -92,7 +82,6 @@ export function SiteHeader({
         ) : (
           <MobileMenu
             items={links}
-            shopHref={SHOP_HREF}
             siteName={settings.name}
           />
         )}

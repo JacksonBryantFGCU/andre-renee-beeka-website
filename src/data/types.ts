@@ -292,12 +292,14 @@ export interface Collaboration extends Verifiable {
   relationship: CollaborationRelationship;
   /** One or two sentences about the connection. */
   description?: string;
+  /** The biography, one item per paragraph. */
+  bio?: string[];
   /** Left out until a photograph has been uploaded. */
   image?: MediaAsset;
   /** The article, one item per paragraph. */
   article?: string[];
-  /** Where the article was published, when it lives on another site. */
-  articleUrl?: string;
+  /** Articles on other websites. A link without a title gets the page's own label. */
+  articleLinks?: { title?: string; url: string }[];
 }
 
 /* -------------------------------------------------------------------------- */

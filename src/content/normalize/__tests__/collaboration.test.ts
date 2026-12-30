@@ -11,10 +11,27 @@ describe("normalizeCollaboration", () => {
     expect(entry({ article: "One.\nStill one.\n\n  \nTwo.\n" }).article).toEqual(["One.\nStill one.", "Two."]);
   });
 
+  it("lists article links in order, then a link left in the old field", () => {
+    expect(
+      entry({
+        articleLinks: [
+          { title: "Interview", url: "https://example.org/1" },
+          { title: " ", url: "https://example.org/2" },
+          { title: "No address yet", url: null },
+        ],
+        articleUrl: "https://example.org/old",
+      }).articleLinks,
+    ).toEqual([
+      { title: "Interview", url: "https://example.org/1" },
+      { title: undefined, url: "https://example.org/2" },
+      { title: undefined, url: "https://example.org/old" },
+    ]);
+  });
+
   it("leaves out what has not been added", () => {
     expect(entry({})).toMatchObject({ article: [], era: "" });
     expect(entry({}).image).toBeUndefined();
-    expect(entry({}).articleUrl).toBeUndefined();
+    expect(entry({})).toMatchObject({ bio: [], articleLinks: [] });
   });
 
   it("hides the sample wording seeded into Studio, and keeps real text", () => {

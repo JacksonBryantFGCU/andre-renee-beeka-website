@@ -20,10 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * /artists: the musicians Andre and Renee have worked with, each with a
- * photograph and an article. Entries come from Studio → Artists.
+ * photograph, a bio, and articles. Entries come from Studio → Artists.
  *
  * These are real public figures, so an unverified entry always carries the
- * "to be confirmed" label. Photos, articles, and links that have not been
+ * "to be confirmed" label. Photos, bios, and articles that have not been
  * added yet are simply left out.
  */
 export default async function ArtistsPage() {
@@ -52,7 +52,7 @@ export default async function ArtistsPage() {
       <Section spacing="md" tone="sleeve">
         <ul className="m-0 list-none p-0">
           {artists.map((artist) => {
-            const article = artist.article ?? [];
+            const { bio = [], article = [], articleLinks = [] } = artist;
 
             return (
               <li
@@ -85,6 +85,12 @@ export default async function ArtistsPage() {
                     </Text>
                   ) : null}
 
+                  {bio.map((paragraph, index) => (
+                    <Text className="mt-[16px] max-w-[66ch] text-ink-soft" key={index} size="base">
+                      {paragraph}
+                    </Text>
+                  ))}
+
                   {article.length > 0 ? (
                     <details className="mt-[20px]">
                       <summary className="w-fit cursor-pointer font-semibold text-denim underline underline-offset-4">
@@ -99,22 +105,26 @@ export default async function ArtistsPage() {
                     </details>
                   ) : null}
 
-                  {artist.articleUrl ? (
-                    <p className="mt-[20px] mb-0">
-                      <a
-                        className="font-semibold text-denim underline underline-offset-4"
-                        href={artist.articleUrl}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        {list.externalLabel}
-                        <span aria-hidden="true"> ↗</span>
-                        <span className="sr-only">
-                          {" "}
-                          about {artist.name} (opens in a new tab)
-                        </span>
-                      </a>
-                    </p>
+                  {articleLinks.length > 0 ? (
+                    <ul className="mt-[20px] mb-0 flex list-none flex-col gap-[10px] p-0">
+                      {articleLinks.map((link, index) => (
+                        <li key={index}>
+                          <a
+                            className="font-semibold text-denim underline underline-offset-4"
+                            href={link.url}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            {link.title ?? list.externalLabel}
+                            <span aria-hidden="true"> ↗</span>
+                            <span className="sr-only">
+                              {" "}
+                              about {artist.name} (opens in a new tab)
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                 </div>
               </li>

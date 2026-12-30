@@ -278,7 +278,7 @@ export function normalizeAlbumDetail(sanity: SanityAlbumDetail): Album {
  */
 const RETOUCHED_COVERS: Record<string, string> = {
   // Cafe Beeka, with smaller, dark gray lettering on the car.
-  "image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png": "/images/cafe-beeka-cover.jpg",
+  "image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png": "/images/cafe-beeka-cover-2.jpg",
 };
 
 function withRetouchedCover(assetRef: string | undefined, cover: MediaAsset): MediaAsset {

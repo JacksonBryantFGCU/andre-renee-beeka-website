@@ -23,6 +23,14 @@ function realText(value: string | null | undefined): string | undefined {
   return value;
 }
 
+/** Paragraphs are separated by an empty line, as the Studio field asks. */
+function toParagraphs(text: string | null | undefined): string[] {
+  return (text ?? "")
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
 export function normalizeCollaboration(sanity: SanityCollaboration): Collaboration {
   const relationshipType = sanity.relationshipType ?? "unconfirmed";
   const verifiable = toVerifiable(sanity.verification);
@@ -41,15 +49,15 @@ export function normalizeCollaboration(sanity: SanityCollaboration): Collaborati
         : verifiable.verificationNote,
     description: realText(sanity.relationshipDescription),
     image: sanity.image?.asset
-      ? toMediaAsset(sanity.image, sanity.imageAlt || `Photo with ${sanity.name ?? "the artist"}`, {
+      ? toMediaAsset(sanity.image, sanity.imageAlt || sanity.name || "Artist", {
           ratio: "4/5",
           fallbackLabel: sanity.name ?? "Artist",
         })
       : undefined,
-    article: (sanity.article ?? "")
-      .split(/\n\s*\n/)
-      .map((paragraph) => paragraph.trim())
-      .filter(Boolean),
-    articleUrl: sanity.articleUrl ?? undefined,
+    bio: toParagraphs(sanity.bio),
+    article: toParagraphs(sanity.article),
+    articleLinks: [...(sanity.articleLinks ?? []), { title: null, url: sanity.articleUrl }].flatMap(
+      ({ title, url }) => (url ? [{ title: title?.trim() ? title : undefined, url }] : []),
+    ),
   };
 }

@@ -39,6 +39,7 @@ const EDITABLE_TEXT_FIELDS = new Set([
   "fullBiography",
   "featuredQuote",
   // Artists page
+  "bio",
   "article",
   "eraLabel",
   "relationshipDescription",
