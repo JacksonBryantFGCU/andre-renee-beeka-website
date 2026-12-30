@@ -86,6 +86,8 @@ interface PlaceholderMediaProps {
   captionPlacement?: CaptionPlacement;
   /** Marks real photography as above-the-fold for next/image. Ignored for placeholders. */
   priority?: boolean;
+  /** Loads the photograph with the page instead of waiting for it to near the screen. */
+  eager?: boolean;
   /**
    * `sizes` for the underlying next/image, so each layout context (hero,
    * album cover, gallery tile, press card, portrait, related-album thumb)
@@ -105,6 +107,7 @@ export function PlaceholderMedia({
   aspect,
   captionPlacement = "none",
   priority = false,
+  eager = false,
   sizes = DEFAULT_SIZES,
   className,
 }: PlaceholderMediaProps) {
@@ -127,6 +130,7 @@ export function PlaceholderMedia({
           alt={media.alt}
           className="object-cover"
           fill
+          loading={eager && !priority ? "eager" : undefined}
           priority={priority}
           sizes={sizes}
           src={media.src}

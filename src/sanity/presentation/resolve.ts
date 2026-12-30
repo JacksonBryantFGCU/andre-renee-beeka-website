@@ -13,12 +13,10 @@ export const resolve: PresentationPluginOptions["resolve"] = {
   // Opening one of these pages in the preview selects its main document.
   mainDocuments: defineDocuments([
     { route: "/", filter: `_id == "homePage"` },
-    { route: "/about", filter: `_id == "aboutPage"` },
     { route: "/albums", filter: `_id == "musicPage"` },
-    { route: "/across-the-years", filter: `_id == "yearsPage"` },
+    { route: "/artists", filter: `_id == "artistsPage"` },
     { route: "/gallery", filter: `_id == "galleryPage"` },
     { route: "/press", filter: `_id == "pressPage"` },
-    { route: "/contact", filter: `_id == "contactPage"` },
     {
       route: "/albums/:slug",
       filter: `_type == "album" && slug.current == $slug`,
@@ -26,15 +24,13 @@ export const resolve: PresentationPluginOptions["resolve"] = {
   ]),
   locations: {
     homePage: defineLocations({ locations: [{ title: "Home", href: "/" }] }),
-    aboutPage: defineLocations({ locations: [{ title: "Our Story", href: "/about" }] }),
     musicPage: defineLocations({
       message: "The album-page labels appear on every album page",
       locations: [{ title: "Music", href: "/albums" }],
     }),
-    yearsPage: defineLocations({ locations: [{ title: "Across the Years", href: "/across-the-years" }] }),
+    artistsPage: defineLocations({ locations: [{ title: "Artists", href: "/artists" }] }),
     galleryPage: defineLocations({ locations: [{ title: "Gallery", href: "/gallery" }] }),
     pressPage: defineLocations({ locations: [{ title: "Press & Stories", href: "/press" }] }),
-    contactPage: defineLocations({ locations: [{ title: "Contact", href: "/contact" }] }),
     siteNavigation: defineLocations({
       message: "Shown on every page (top menu and footer)",
       tone: "positive",
@@ -55,24 +51,6 @@ export const resolve: PresentationPluginOptions["resolve"] = {
         ],
       }),
     }),
-    artistProfile: defineLocations({
-      select: { title: "name" },
-      resolve: () => ({
-        locations: [
-          { title: "Our Story", href: "/about" },
-          { title: "Home page", href: "/" },
-        ],
-      }),
-    }),
-    collaboration: defineLocations({
-      select: { title: "name" },
-      resolve: () => ({
-        locations: [
-          { title: "Across the Years", href: "/across-the-years" },
-          { title: "Home page", href: "/" },
-        ],
-      }),
-    }),
     galleryImage: defineLocations({
       select: { title: "title" },
       resolve: () => ({
@@ -81,6 +59,10 @@ export const resolve: PresentationPluginOptions["resolve"] = {
           { title: "Home page", href: "/" },
         ],
       }),
+    }),
+    collaboration: defineLocations({
+      select: { title: "name" },
+      resolve: () => ({ locations: [{ title: "Artists", href: "/artists" }] }),
     }),
     pressEntry: defineLocations({
       select: { title: "title" },

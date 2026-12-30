@@ -9,7 +9,7 @@
  * This is a fast, cheap first line of defense, not the only one.
  *
  * The per-route maximums themselves live with the route's own domain
- * (`src/commerce/request-limits.ts`, `src/contact/request-limits.ts`).
+ * (`src/commerce/request-limits.ts`).
  */
 export function isContentLengthTooLarge(request: { headers: Headers }, maxBytes: number): boolean {
   const contentLength = request.headers.get("content-length");

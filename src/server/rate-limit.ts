@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 /**
  * A lightweight, in-process, single-instance rate limiter shared by every
  * Route Handler that accepts unauthenticated browser input — Checkout
- * creation, download-link generation, and contact-form submission.
+ * creation and download-link generation.
  *
  * **This is not globally consistent across multiple serverless instances or
  * deployment regions.** Each running instance keeps its own in-memory

@@ -103,6 +103,7 @@ export default async function RootLayout({
             {children}
           </main>
           <SiteFooter
+            contactEmail={site.contactEmail}
             navigation={navigation.footer}
             settings={site.settings}
             showAnalyticsPreferences={isAnyAnalyticsEnabled(analyticsConfig)}

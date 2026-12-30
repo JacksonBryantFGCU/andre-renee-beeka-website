@@ -77,7 +77,6 @@ describe("the analytics boundary", () => {
 describe("business logic never depends on analytics", () => {
   const PRODUCT_MODULES = [
     "commerce",
-    "contact",
     "content",
     "sanity",
     "server",
@@ -87,7 +86,7 @@ describe("business logic never depends on analytics", () => {
     "launch/deployment-readiness.ts",
   ];
 
-  it("no server, commerce, contact, content, SEO, or Motion module imports analytics", () => {
+  it("no server, commerce, content, SEO, or Motion module imports analytics", () => {
     const offenders = SOURCE_FILES.filter((file) => {
       const relative = path.relative(SRC, file).replace(/\\/g, "/");
       if (!PRODUCT_MODULES.some((prefix) => relative.startsWith(prefix))) return false;
@@ -120,7 +119,6 @@ describe("instrumented call sites", () => {
   const CALL_SITES: Array<[string, string, string]> = [
     ["full-album checkout", "components/album/PurchasePanel.tsx", "album_checkout_started"],
     ["track checkout", "components/album/TrackSelector.tsx", "track_checkout_started"],
-    ["contact delivery", "components/contact/ContactForm.tsx", "contact_form_sent"],
     ["album download", "components/purchase/DownloadAction.tsx", "paid_download_requested"],
     ["track download", "components/purchase/PurchasedTrackDownloads.tsx", "paid_download_requested"],
     ["audio preview", "components/media/useAudioPreview.ts", "audio_preview_started"],
@@ -182,7 +180,7 @@ describe("no sensitive value is passed to an event", () => {
       (count, file) => count + eventCalls(readFileSync(file, "utf8")).length,
       0,
     );
-    expect(total).toBeGreaterThanOrEqual(7);
+    expect(total).toBeGreaterThanOrEqual(6);
   });
 
   it.each([
@@ -210,7 +208,7 @@ describe("no sensitive value is passed to an event", () => {
   });
 });
 
-describe("commerce and contact behaviour is unchanged", () => {
+describe("commerce behaviour is unchanged", () => {
   it("records the checkout event before the request and never conditions the request on it", () => {
     for (const file of ["components/album/PurchasePanel.tsx", "components/album/TrackSelector.tsx"]) {
       const source = read(file);
@@ -223,22 +221,6 @@ describe("commerce and contact behaviour is unchanged", () => {
       expect(source, file).not.toContain("await trackAnalyticsEvent");
       expect(source, file).not.toContain("if (trackAnalyticsEvent");
     }
-  });
-
-  it("records a contact conversion only inside the confirmed-success branch", () => {
-    const source = read("components/contact/ContactForm.tsx");
-    const successBranch = source.indexOf('if (outcome.status === "success")');
-    const event = source.indexOf('trackAnalyticsEvent("contact_form_sent"');
-    const errorBranch = source.indexOf("} else {", successBranch);
-
-    expect(event).toBeGreaterThan(successBranch);
-    expect(event).toBeLessThan(errorBranch);
-  });
-
-  it("excludes silently-discarded spam from the contact conversion count", () => {
-    expect(read("components/contact/ContactForm.tsx")).toContain(
-      "isCountableContactConversion",
-    );
   });
 
   it("does not await or block on any analytics call", () => {

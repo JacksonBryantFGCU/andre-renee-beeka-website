@@ -84,7 +84,7 @@ describe("heading contract", () => {
   );
 
   it("finds the page files it is meant to be checking", () => {
-    expect(PAGE_FILES.length).toBeGreaterThanOrEqual(8);
+    expect(PAGE_FILES.length).toBeGreaterThanOrEqual(6);
   });
 
   it("declares exactly one H1 per public page", () => {
@@ -124,7 +124,6 @@ describe("server-only code never reaches a Client Component", () => {
     "stripe",
     "@aws-sdk/client-s3",
     "@aws-sdk/s3-request-presigner",
-    "resend",
     "@/commerce/env",
     "@/commerce/stripe",
     "@/commerce/stripe-client",
@@ -132,9 +131,6 @@ describe("server-only code never reaches a Client Component", () => {
     "@/commerce/r2-client",
     "@/commerce/session-verifier",
     "@/commerce/download-authorization",
-    "@/contact/env",
-    "@/contact/resend-client",
-    "@/contact/send",
     "@/sanity/lib/client",
     "@/sanity/env",
   ];
@@ -167,9 +163,6 @@ describe("server-only code never reaches a Client Component", () => {
       "R2_ACCOUNT_ID",
       "R2_BUCKET_NAME",
       "R2_ENDPOINT",
-      "RESEND_API_KEY",
-      "CONTACT_TO_EMAIL",
-      "CONTACT_FROM_EMAIL",
       "SANITY_API_READ_TOKEN",
     ];
 

@@ -23,6 +23,7 @@ const chip =
 export function SiteFooter({
   preview = false,
   settings = placeholderSiteSettings,
+  contactEmail = null,
   socialLinks = placeholderSocialLinks,
   navigation,
   showAnalyticsPreferences = true,
@@ -43,6 +44,8 @@ export function SiteFooter({
   preview?: boolean;
   /** Falls back to placeholder settings so the design-system preview keeps working without a fetch. */
   settings?: SiteSettings;
+  /** From Studio → Site Settings. Shown as the way to get in touch. */
+  contactEmail?: string | null;
   socialLinks?: SocialLink[];
 }) {
   const Tag = preview ? "div" : "footer";
@@ -52,6 +55,10 @@ export function SiteFooter({
     detailsHeading: "Details",
     detailLinks: footerDetailNav,
   };
+
+  // Links without a destination yet are left out rather than shown inert.
+  const liveSocialLinks = socialLinks.flatMap(({ label, href }) => (href ? [{ label, href }] : []));
+  const detailLinks = nav.detailLinks.flatMap(({ label, href }) => (href ? [{ label, href }] : []));
 
   return (
     <Tag className={cn("bg-amp-black text-cream", preview && "border border-hairline")}>
@@ -68,29 +75,31 @@ export function SiteFooter({
             <p className="mt-[12px] max-w-[38ch] text-[17px] leading-[1.7] text-smoke">
               {settings.description}
             </p>
+            {contactEmail ? (
+              <p className="mt-[14px] mb-0">
+                <a className={listLink} href={`mailto:${contactEmail}`}>
+                  {contactEmail}
+                </a>
+              </p>
+            ) : null}
+            {liveSocialLinks.length > 0 ? (
             <ul className="mt-[20px] flex list-none flex-wrap gap-[10px] p-0">
-              {socialLinks.map((link) => (
+              {liveSocialLinks.map((link) => (
                 <li key={link.label}>
-                  {link.href ? (
-                    <a
-                      className={cn(chip, "text-cream hover:border-signal-teal")}
-                      href={link.href}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {link.label}
-                      <span aria-hidden="true"> ↗</span>
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
-                  ) : (
-                    <span className={cn(chip, "text-smoke")}>
-                      {link.label}
-                      <span className="sr-only"> — link not yet available</span>
-                    </span>
-                  )}
+                  <a
+                    className={cn(chip, "text-cream hover:border-signal-teal")}
+                    href={link.href}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {link.label}
+                    <span aria-hidden="true"> ↗</span>
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
                 </li>
               ))}
             </ul>
+            ) : null}
           </div>
 
           <nav aria-label={preview ? "Footer navigation example" : "Footer"}>
@@ -106,25 +115,20 @@ export function SiteFooter({
             </ul>
           </nav>
 
+          {detailLinks.length > 0 ? (
           <div>
             <h2 className={columnHeading}>{nav.detailsHeading}</h2>
             <ul className="flex list-none flex-col gap-[11px] p-0">
-              {nav.detailLinks.map((item) => (
+              {detailLinks.map((item) => (
                 <li key={item.label}>
-                  {item.href ? (
-                    <Link className={listLink} href={item.href}>
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span className="text-[17px] text-smoke">
-                      {item.label}
-                      <span className="sr-only"> — page not yet published</span>
-                    </span>
-                  )}
+                  <Link className={listLink} href={item.href}>
+                    {item.label}
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
+          ) : null}
         </Reveal>
       </Container>
 

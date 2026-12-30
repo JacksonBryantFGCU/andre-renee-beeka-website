@@ -119,7 +119,7 @@ describe("reveal variants", () => {
   it("keeps `rise` transform-only, so an LCP candidate never fades", () => {
     const variants = states(rise());
 
-    // /, /about, /albums, /across-the-years, /press, /contact and the album
+    // /, /albums, /gallery, /press and the album
     // page all use this for a headline or a `priority` image.
     expect(variants.hidden).not.toHaveProperty("opacity");
     expect(variants.visible).not.toHaveProperty("opacity");

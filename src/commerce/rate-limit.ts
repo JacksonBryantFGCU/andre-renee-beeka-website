@@ -3,8 +3,8 @@ import type { RateLimitConfig } from "@/server/rate-limit";
 /**
  * Commerce rate-limit policy.
  *
- * The limiter itself is shared infrastructure (`src/server/rate-limit.ts`) —
- * it is used by the contact form too. Only the commerce *limits* live here.
+ * The limiter itself is shared infrastructure (`src/server/rate-limit.ts`).
+ * Only the commerce *limits* live here.
  * Existing commerce imports of `checkRateLimit`/`getClientIdentifier` from
  * this module keep working via the re-export below.
  */

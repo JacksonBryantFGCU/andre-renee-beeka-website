@@ -15,48 +15,18 @@
  * Everything is assembled from the original `src/data/*` modules so that the
  * approved wording stays in one place.
  */
-import { albumCoverNote, catalogIntro } from "../../data/albums";
-import { partnershipBiography } from "../../data/artists";
-import { aboutBiographyHeading, aboutBiographyNote, aboutHero, aboutMeta, aboutPressSection } from "../../data/about";
-import {
-  collaborationDisclaimer,
-  collaborationEditorialNote,
-  collaborationPendingLabel,
-  yearsArchiveSection,
-  yearsIntro,
-  yearsMeta,
-  yearsRoadCaseSection,
-} from "../../data/collaborations";
-import { contactFormContent, contactIntro, contactMeta, musicWithPurpose, supportTiles } from "../../data/contact";
-import { galleryIntro, galleryMeta, roadCaseImages } from "../../data/gallery";
-import {
-  contactSheetContent,
-  featuredContent,
-  heroContent,
-  listenContent,
-  partnershipContent,
-  pressPreviewContent,
-  stayConnectedContent,
-  yearsPreviewContent,
-} from "../../data/home";
+import { catalogIntro } from "../../data/albums";
+import { artistsContent } from "../../data/collaborations";
+import { galleryIntro, galleryMeta } from "../../data/gallery";
+import { contactSheetContent, featuredContent, heroContent, pressPreviewContent } from "../../data/home";
 import { pressIntro, pressUnavailableLabel } from "../../data/press";
 import { footerDetailNav, footerNav, notFoundContent, primaryNav } from "../../data/site";
 import type { MediaAsset, NavItem, PlaceholderNavItem } from "../../data/types";
 
 const media = (m: MediaAsset): MediaAsset => m;
-const tile = (id: string) => supportTiles.find((t) => t.id === id)!;
 
 /** Home page sections, in their default order. */
-export const HOME_SECTIONS = [
-  "hero",
-  "featuredRelease",
-  "listen",
-  "partnership",
-  "acrossTheYears",
-  "contactSheet",
-  "press",
-  "stayConnected",
-] as const;
+export const HOME_SECTIONS = ["hero", "featuredRelease", "contactSheet", "press"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export const homePageDefaults = {
@@ -67,68 +37,25 @@ export const homePageDefaults = {
     lede: heroContent.lede,
     primaryCta: { ...heroContent.primaryCta },
     secondaryCta: { ...heroContent.secondaryCta },
-    stats: heroContent.stats.map((s) => ({ ...s })),
     media: media(heroContent.media),
   },
   featuredRelease: {
     eyebrow: featuredContent.eyebrow,
     description: featuredContent.description,
-    artworkCaption: featuredContent.artworkCaption,
     buyLabel: "Buy Album",
     viewLabel: "View Album",
-  },
-  listen: { ...listenContent },
-  partnership: {
-    eyebrow: partnershipContent.eyebrow,
-    title: partnershipContent.title,
-    body: partnershipContent.body,
-    cta: { ...partnershipContent.cta },
-    media: partnershipContent.media.map(media),
-  },
-  acrossTheYears: {
-    eyebrow: yearsPreviewContent.eyebrow,
-    title: yearsPreviewContent.title,
-    cta: { ...yearsPreviewContent.cta },
-    pendingLabel: "Relationship to be confirmed",
-    disclaimer: collaborationDisclaimer,
+    flipLabel: "See who contributed",
+    contributorsHeading: "Contributors",
+    contributorsPending: "Names coming soon",
+    flipBackLabel: "Back to the cover",
   },
   contactSheet: {
     eyebrow: contactSheetContent.eyebrow,
     title: contactSheetContent.title,
     cta: { ...contactSheetContent.cta },
-    caption: contactSheetContent.caption,
     media: contactSheetContent.media.map(media),
   },
   press: { title: pressPreviewContent.title, cta: { ...pressPreviewContent.cta } },
-  stayConnected: {
-    eyebrow: stayConnectedContent.eyebrow,
-    title: stayConnectedContent.title,
-    body: stayConnectedContent.body,
-    primaryCta: { ...stayConnectedContent.primaryCta },
-    secondaryCta: { ...stayConnectedContent.secondaryCta },
-  },
-};
-
-export const aboutPageDefaults = {
-  hero: {
-    eyebrow: aboutHero.eyebrow,
-    headline: aboutHero.headline,
-    lede: aboutHero.lede,
-    media: media(aboutHero.media),
-  },
-  biography: {
-    heading: aboutBiographyHeading,
-    note: aboutBiographyNote,
-    paragraphs: [...partnershipBiography],
-    roleNote: "Role and credit to be confirmed",
-  },
-  press: {
-    title: aboutPressSection.title,
-    note: aboutPressSection.note,
-    cta: { ...aboutPressSection.cta },
-    unavailableLabel: pressUnavailableLabel,
-  },
-  seo: { description: aboutMeta.description },
 };
 
 export const musicPageDefaults = {
@@ -140,7 +67,6 @@ export const musicPageDefaults = {
     viewLabel: "View Album",
   },
   albumPage: {
-    coverNote: albumCoverNote,
     listenElsewhere: "Listen elsewhere",
     tracksHeading: "Tracks",
     tracksPending: "Track listing to be supplied by the artists",
@@ -155,25 +81,19 @@ export const musicPageDefaults = {
   },
 };
 
-export const yearsPageDefaults = {
+export const artistsPageDefaults = {
   hero: {
-    eyebrow: yearsIntro.eyebrow,
-    title: yearsIntro.title,
-    body: yearsIntro.body,
-    media: media(yearsIntro.media),
+    eyebrow: artistsContent.eyebrow,
+    title: artistsContent.title,
+    body: artistsContent.body,
   },
-  archive: {
-    title: yearsArchiveSection.title,
-    status: yearsArchiveSection.status,
-    pendingLabel: collaborationPendingLabel,
-    editorialNote: collaborationEditorialNote,
+  list: {
+    pendingLabel: artistsContent.pendingLabel,
+    readLabel: artistsContent.readLabel,
+    externalLabel: artistsContent.externalLabel,
+    note: artistsContent.note,
   },
-  roadCase: {
-    title: yearsRoadCaseSection.title,
-    subtitle: yearsRoadCaseSection.subtitle,
-    images: roadCaseImages.map((image) => media(image.media)),
-  },
-  seo: { description: yearsMeta.description },
+  seo: { description: artistsContent.seoDescription },
 };
 
 export const galleryPageDefaults = {
@@ -190,35 +110,6 @@ export const galleryPageDefaults = {
 export const pressPageDefaults = {
   hero: { eyebrow: pressIntro.eyebrow, title: pressIntro.title, body: pressIntro.body, note: pressIntro.note },
   cards: { unavailableLabel: pressUnavailableLabel },
-};
-
-export const contactPageDefaults = {
-  hero: { ...contactIntro },
-  support: {
-    buyTitle: tile("buy").title,
-    buyBody: tile("buy").body,
-    buyButton: { ...tile("buy").action! },
-    listenTitle: tile("listen").title,
-    listenBody: tile("listen").body,
-    showsTitle: tile("shows").title,
-    showsBody: tile("shows").body,
-    showsStatus: tile("shows").status!,
-  },
-  musicWithPurpose: { ...musicWithPurpose },
-  form: {
-    heading: contactFormContent.heading,
-    body: contactFormContent.body,
-    privacyNote: contactFormContent.privacyNote,
-    labels: { ...contactFormContent.labels },
-    status: {
-      submitting: contactFormContent.status.submitting,
-      successHeading: contactFormContent.status.successHeading,
-      successBody: contactFormContent.status.successBody,
-      errorHeading: contactFormContent.status.errorHeading,
-      errors: { ...contactFormContent.status.errors },
-    },
-  },
-  seo: { description: contactMeta.description },
 };
 
 export const siteNavigationDefaults = {
@@ -244,12 +135,10 @@ export const siteNavigationDefaults = {
 /** Every editable page, keyed by its Sanity document type (and fixed document ID). */
 export const PAGE_DEFAULTS = {
   homePage: homePageDefaults,
-  aboutPage: aboutPageDefaults,
   musicPage: musicPageDefaults,
-  yearsPage: yearsPageDefaults,
+  artistsPage: artistsPageDefaults,
   galleryPage: galleryPageDefaults,
   pressPage: pressPageDefaults,
-  contactPage: contactPageDefaults,
   siteNavigation: siteNavigationDefaults,
 };
 

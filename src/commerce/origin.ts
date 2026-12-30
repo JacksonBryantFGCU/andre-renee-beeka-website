@@ -2,8 +2,8 @@
  * Checkout redirect-URL construction.
  *
  * Canonical-origin resolution and same-origin checking are shared
- * infrastructure (`src/server/origin.ts`) — the contact form uses them too —
- * and are re-exported here so existing commerce imports and tests keep
+ * infrastructure (`src/server/origin.ts`) and
+ * are re-exported here so existing commerce imports and tests keep
  * working unchanged. The browser never supplies a redirect destination:
  * every Checkout success/cancel URL is built here from server configuration
  * only.

@@ -11,7 +11,9 @@ import type {
   AlbumAvailability,
   AlbumCredits,
   AlbumFormat,
+  Contributor,
   DonationCommitment,
+  MediaAsset,
   StreamingLink,
   Track,
 } from "@/data/types";
@@ -162,6 +164,12 @@ function normalizeCredits(sanity: SanityAlbumDetail["credits"]): AlbumCredits {
   };
 }
 
+function normalizeContributors(sanity: SanityAlbumDetail["contributors"]): Contributor[] {
+  return (sanity ?? []).flatMap((person) =>
+    person.name?.trim() ? [{ name: person.name, role: person.role?.trim() ? person.role : undefined }] : [],
+  );
+}
+
 function normalizePurchase(sanity: SanityAlbumDetail["purchase"]): Album["purchase"] {
   const enabled = (sanity ?? []).filter((p): p is NonNullable<typeof p> => Boolean(p) && p.enabled !== false);
   const chosen = enabled.find((p) => p.kind === "external" && p.url) ?? enabled[0];
@@ -241,6 +249,7 @@ export function normalizeAlbumSummary(sanity: SanityAlbumSummary): Album {
     tracks: [],
     featuredPreviewTrackId: null,
     credits: [],
+    contributors: null,
     purchase: null,
     streamingLinks: null,
     donationCommitment: sanity.donationCommitment,
@@ -256,10 +265,25 @@ export function normalizeAlbumDetail(sanity: SanityAlbumDetail): Album {
     tracks: sanity.tracks,
     featuredPreviewTrackId: sanity.featuredPreviewTrackId,
     credits: sanity.credits,
+    contributors: sanity.contributors,
     purchase: sanity.purchase,
     streamingLinks: sanity.streamingLinks,
     donationCommitment: sanity.donationCommitment,
   });
+}
+
+/**
+ * Covers retouched for the site, by the Sanity asset each one replaces.
+ * Uploading a different cover in Studio changes the asset, so the upload wins.
+ */
+const RETOUCHED_COVERS: Record<string, string> = {
+  // Cafe Beeka, with smaller, dark gray lettering on the car.
+  "image-f171716386f6b38ac4d329f0a0b3905152ad77a7-1030x1294-png": "/images/cafe-beeka-cover.jpg",
+};
+
+function withRetouchedCover(assetRef: string | undefined, cover: MediaAsset): MediaAsset {
+  const src = assetRef ? RETOUCHED_COVERS[assetRef] : undefined;
+  return src && cover.kind === "image" ? { ...cover, src } : cover;
 }
 
 function normalizeAlbumCommon(
@@ -271,6 +295,7 @@ function normalizeAlbumCommon(
     tracks: SanityAlbumDetail["tracks"];
     featuredPreviewTrackId: SanityAlbumDetail["featuredPreviewTrackId"];
     credits: SanityAlbumDetail["credits"];
+    contributors: SanityAlbumDetail["contributors"];
     purchase: SanityAlbumDetail["purchase"];
     streamingLinks: SanityAlbumDetail["streamingLinks"];
     donationCommitment: SanityAlbumDetail["donationCommitment"];
@@ -301,11 +326,15 @@ function normalizeAlbumCommon(
     tracks,
     featuredPreviewTrackId: resolveFeaturedPreviewTrackId(tracks, extra.featuredPreviewTrackId),
     credits: normalizeCredits(extra.credits),
-    cover: toMediaAsset(sanity.coverImage, sanity.coverAlt, {
-      treatment: "neutral",
-      ratio: "4/5",
-      fallbackLabel: `${title} album cover`,
-    }),
+    contributors: normalizeContributors(extra.contributors),
+    cover: withRetouchedCover(
+      sanity.coverImage?.asset?._ref,
+      toMediaAsset(sanity.coverImage, sanity.coverAlt, {
+        treatment: "neutral",
+        ratio: "4/5",
+        fallbackLabel: `${title} album cover`,
+      }),
+    ),
     donationCommitmentId: donation?.id,
     donationCommitment: donation ?? undefined,
     purchase: normalizePurchase(extra.purchase),

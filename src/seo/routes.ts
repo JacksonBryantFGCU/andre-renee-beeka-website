@@ -34,12 +34,10 @@ export interface PublicRoute {
  */
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { path: "/", title: "Home", usesSiteDefaultTitle: true, priority: 1.0, changeFrequency: "weekly" },
-  { path: "/albums", title: "Music", priority: 0.9, changeFrequency: "weekly" },
-  { path: "/about", title: "Our Story", priority: 0.8, changeFrequency: "monthly" },
-  { path: "/across-the-years", title: "Across the Years", priority: 0.6, changeFrequency: "monthly" },
+  { path: "/albums", title: "Albums", priority: 0.9, changeFrequency: "weekly" },
+  { path: "/artists", title: "Artists", priority: 0.7, changeFrequency: "monthly" },
   { path: "/gallery", title: "Gallery", priority: 0.6, changeFrequency: "monthly" },
   { path: "/press", title: "Press & Stories", priority: 0.6, changeFrequency: "weekly" },
-  { path: "/contact", title: "Contact", priority: 0.7, changeFrequency: "monthly" },
 ] as const;
 
 /**

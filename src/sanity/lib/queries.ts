@@ -43,8 +43,7 @@ const albumSummaryFields = /* groq */ `{
     verification ${verificationFields}
   },
   // Included on the summary too (not just the detail payload) so catalogue
-  // cards can show the cause badge and pages like /contact can list every
-  // active commitment without a second per-album fetch.
+  // cards can show the cause badge without a second per-album fetch.
   donationCommitment{
     enabled, contributionType, percentage, fixedAmount, currency, calculationBasis,
     organizationName, organizationUrl, startDate, endDate, disclosure, retailPurchaseDisclaimer,
@@ -99,6 +98,7 @@ const albumDetailFields = /* groq */ `{
     role, names, displayOrder,
     verification ${verificationFields}
   },
+  contributors[]{ name, role },
   linerNotes,
   recordingNotes,
   purchase[]{
@@ -139,27 +139,6 @@ export const SITE_SETTINGS_QUERY = defineQuery(/* groq */ `
 `);
 
 /* -------------------------------------------------------------------------- */
-/* Artist profiles                                                            */
-/* -------------------------------------------------------------------------- */
-
-export const ARTIST_PROFILES_QUERY = defineQuery(/* groq */ `
-  *[_type == "artistProfile"] | order(displayOrder asc){
-    _id,
-    name,
-    "slug": slug.current,
-    profileType,
-    role,
-    shortBiography,
-    fullBiography,
-    portrait ${imageFields},
-    portraitAlt,
-    featuredQuote{ text, attribution, verification ${verificationFields} },
-    displayOrder,
-    verification ${verificationFields}
-  }
-`);
-
-/* -------------------------------------------------------------------------- */
 /* Albums                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -183,34 +162,6 @@ export const ALBUM_BY_SLUG_QUERY = defineQuery(/* groq */ `
 
 export const RELATED_ALBUMS_QUERY = defineQuery(/* groq */ `
   *[_type == "album" && slug.current == $slug][0].relatedAlbums[]-> ${albumSummaryFields}
-`);
-
-/* -------------------------------------------------------------------------- */
-/* Collaborations                                                             */
-/* -------------------------------------------------------------------------- */
-
-const collaborationFields = /* groq */ `{
-  _id,
-  name,
-  "slug": slug.current,
-  eraLabel,
-  startYear,
-  endYear,
-  relationshipType,
-  relationshipDescription,
-  image ${imageFields},
-  imageAlt,
-  displayOrder,
-  featured,
-  verification ${verificationFields}
-}`;
-
-export const FEATURED_COLLABORATIONS_QUERY = defineQuery(/* groq */ `
-  *[_type == "collaboration" && featured == true] | order(displayOrder asc) ${collaborationFields}
-`);
-
-export const COLLABORATIONS_QUERY = defineQuery(/* groq */ `
-  *[_type == "collaboration"] | order(displayOrder asc) ${collaborationFields}
 `);
 
 /* -------------------------------------------------------------------------- */
@@ -284,3 +235,29 @@ export const PRESS_ENTRY_BY_SLUG_QUERY = defineQuery(/* groq */ `
     seo ${seoFields}
   }
 `);
+
+/* -------------------------------------------------------------------------- */
+/* Artists page                                                               */
+/* -------------------------------------------------------------------------- */
+
+const collaborationFields = /* groq */ `{
+  _id,
+  name,
+  "slug": slug.current,
+  eraLabel,
+  startYear,
+  endYear,
+  relationshipType,
+  relationshipDescription,
+  article,
+  articleUrl,
+  image ${imageFields},
+  imageAlt,
+  displayOrder,
+  verification ${verificationFields}
+}`;
+
+export const COLLABORATIONS_QUERY = defineQuery(/* groq */ `
+  *[_type == "collaboration"] | order(displayOrder asc) ${collaborationFields}
+`);
+

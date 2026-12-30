@@ -225,10 +225,6 @@ export const catalogIntro = {
     "Shipping, delivery, and availability terms are placeholder copy and are not confirmed business policy.",
 };
 
-/** Note printed under the artwork on an album page. */
-export const albumCoverNote =
-  "Cover at the supplied 8 × 10 (4:5) ratio · separate square crop used for streaming and social";
-
 export const albumSlugs = albums.map((album) => album.slug);
 
 /** Up to four other releases, in catalogue order. */

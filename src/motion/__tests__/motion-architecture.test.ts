@@ -163,7 +163,6 @@ describe("reduced motion", () => {
     "motion/Stagger.tsx",
     "motion/FadeIn.tsx",
     "motion/Parallax.tsx",
-    "motion/TimelineRail.tsx",
   ];
 
   it.each(WRAPPERS)("%s consults the user's reduced-motion setting", (file) => {
@@ -188,7 +187,7 @@ describe("reduced motion", () => {
   it("drops the scroll-linked transform entirely under reduced motion", () => {
     // Not merely shortened — no transform is applied at all, so there is no
     // scroll-linked movement left to perceive.
-    for (const file of ["motion/Parallax.tsx", "motion/TimelineRail.tsx"]) {
+    for (const file of ["motion/Parallax.tsx"]) {
       expect(read(path.join(SRC, file)), file).toMatch(/reduced \? undefined :/);
     }
   });
@@ -239,12 +238,18 @@ describe("scrolling is never taken over", () => {
     expect(css).not.toContain("scroll-behavior: smooth");
   });
 
-  it("keeps scroll-linked motion to the two approved places", () => {
+  it("never holds gallery photographs back behind a scroll reveal", () => {
+    const source = read(path.join(SRC, "components/gallery/GalleryBrowser.tsx"));
+
+    expect(source).not.toMatch(/<(Stagger|StaggerItem|Reveal)\b/);
+    expect(source).toMatch(/^\s+eager$/m);
+  });
+
+  it("keeps scroll-linked motion to the one approved place", () => {
     const users = SOURCE_FILES.filter((file) => read(file).includes("useScroll("));
 
     expect(users.map(relative).sort()).toEqual([
       "motion/Parallax.tsx",
-      "motion/TimelineRail.tsx",
     ]);
   });
 });
@@ -252,12 +257,11 @@ describe("scrolling is never taken over", () => {
 describe("motion never reaches server-only or commerce code", () => {
   /**
    * Directories that must stay free of any animation dependency. These are
-   * the modules that talk to Stripe, R2, Resend, and Sanity, plus the pure
-   * logic the commerce and contact flows are built from.
+   * the modules that talk to Stripe, R2, and Sanity, plus the pure
+   * logic the commerce flows are built from.
    */
   const SERVER_DIRECTORIES = [
     "commerce",
-    "contact",
     "content",
     "launch",
     "sanity",
@@ -290,7 +294,7 @@ describe("client boundaries stay bounded", () => {
     // server-rendered children. No page was converted to run in the browser.
     const pages = SOURCE_FILES.filter((file) => /app\/.*\/?page\.tsx$/.test(relative(file)));
 
-    expect(pages.length).toBeGreaterThanOrEqual(8);
+    expect(pages.length).toBeGreaterThanOrEqual(6);
     for (const file of pages) {
       expect(read(file), relative(file)).not.toMatch(/^\s*["']use client["']/);
     }
@@ -310,28 +314,6 @@ describe("client boundaries stay bounded", () => {
 });
 
 describe("animation stays presentation-only", () => {
-  it("leaves the contact form's live region and focus target un-animated", () => {
-    const source = read(path.join(SRC, "components/contact/ContactForm.tsx"));
-
-    // This element is both the polite live region and the node the submit
-    // handler moves focus to. Wrapping it in an animation wrapper would
-    // change its identity across renders and break both.
-    expect(source).toContain(
-      '<div aria-live="polite" ref={resultRef} role="status" tabIndex={-1}>',
-    );
-    // The error summary is the other focus target, for the same reason.
-    expect(source).toMatch(/ref=\{summaryRef\}[\s\S]{0,80}tabIndex=\{-1\}/);
-  });
-
-  it("changes nothing about contact validation or anti-spam handling", () => {
-    const source = read(path.join(SRC, "components/contact/ContactForm.tsx"));
-
-    expect(source).toContain("validateContactFormValues");
-    expect(source).toContain("companyWebsite");
-    expect(source).toContain("formStartedAt");
-    expect(source).toContain("noValidate");
-  });
-
   it("never animates the price or the running track total", () => {
     // "Do not animate price changes in a way that obscures the actual price":
     // the simplest guarantee is that the price node is plain markup.

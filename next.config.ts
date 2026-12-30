@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { readAnalyticsConfig } from "./src/analytics/config";
 import { analyticsCspHosts } from "./src/analytics/csp";
+import { RETIRED_PATHS } from "./src/data/site";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -66,7 +67,7 @@ const analyticsCsp = analyticsCspHosts(readAnalyticsConfig());
  *   top-level navigation to a presigned R2 URL, which no CSP directive
  *   governs.
  * - `connect-src` — `'self'` covers `/api/checkout`, `/api/download`, and
- *   `/api/contact`. `https://cdn.sanity.io` covers range requests the audio
+ *   `/api/download/track`. `https://cdn.sanity.io` covers range requests the audio
  *   element makes while seeking. `ws:` is development-only, for HMR.
  * - `font-src 'self'` — next/font self-hosts Google Fonts at build time;
  *   nothing is fetched from fonts.gstatic.com at runtime.
@@ -210,6 +211,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Pages removed or renamed when the site was simplified. Temporary, so browsers do
+      // not remember it if one of them ever comes back.
+      ...RETIRED_PATHS.map((source) => ({
+        source,
+        destination: source === "/across-the-years" ? "/artists" : "/",
+        permanent: false,
+      })),
       {
         // Studio moved to named workspaces (/studio/site and /studio/practice
         // — see sanity.config.ts). Keep bookmarks and links in the old

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CONTACT_INQUIRY_TYPE_IDS } from "@/contact/inquiry-types";
 import {
   ANALYTICS_EVENT_NAMES,
   isSensitiveValue,
@@ -31,11 +30,6 @@ describe("the event contract is closed", () => {
       props: { albumSlug: "the-long-room", selectedTrackCount: 3 },
     });
 
-    expect(sanitizeAnalyticsEvent("contact_form_sent", { inquiryType: "booking" })).toEqual({
-      name: "contact_form_sent",
-      props: { inquiryType: "booking" },
-    });
-
     expect(sanitizeAnalyticsEvent("paid_download_requested", { purchaseType: "track" })).toEqual({
       name: "paid_download_requested",
       props: { purchaseType: "track" },
@@ -47,12 +41,11 @@ describe("the event contract is closed", () => {
     });
   });
 
-  it("exposes exactly the six approved events", () => {
+  it("exposes exactly the five approved events", () => {
     expect([...ANALYTICS_EVENT_NAMES]).toEqual([
       "audio_preview_started",
       "album_checkout_started",
       "track_checkout_started",
-      "contact_form_sent",
       "paid_download_requested",
       "outbound_streaming_clicked",
     ]);
@@ -189,13 +182,6 @@ describe("bounded property values", () => {
         selectedTrackCount: "3",
       }),
     ).toBeNull();
-  });
-
-  it("accepts only the real inquiry types", () => {
-    for (const id of CONTACT_INQUIRY_TYPE_IDS) {
-      expect(sanitizeAnalyticsEvent("contact_form_sent", { inquiryType: id })).not.toBeNull();
-    }
-    expect(sanitizeAnalyticsEvent("contact_form_sent", { inquiryType: "anything" })).toBeNull();
   });
 
   it("accepts only the fixed purchase types and services", () => {

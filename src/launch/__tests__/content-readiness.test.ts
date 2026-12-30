@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Album, Collaboration, GalleryCollection, MediaAsset, PressItem, SiteSettings } from "@/data/types";
+import type { Album, GalleryCollection, MediaAsset, PressItem, SiteSettings } from "@/data/types";
 import {
   checkExternalUrl,
   evaluateAlbumReadiness,
-  evaluateCollaborationReadiness,
   evaluateGalleryReadiness,
   evaluatePressReadiness,
   evaluateSiteReadiness,
@@ -278,7 +277,7 @@ describe("evaluateSiteReadiness", () => {
     socialLinks: [{ label: "Spotify", href: "https://open.spotify.com/artist/1" }],
     contactEmail: "hello@beeka.example",
     sanityConfigured: true,
-    publishedCounts: { albums: 6, artists: 2, galleryImages: 20, pressEntries: 5 },
+    publishedCounts: { albums: 6, galleryImages: 20, pressEntries: 5 },
     siteUrl: "https://beeka.example.com",
   };
 
@@ -345,31 +344,6 @@ describe("evaluateSiteReadiness", () => {
     );
 
     expect(codes(findings, "blocking")).toContain("noPublishedDocuments");
-  });
-});
-
-describe("evaluateCollaborationReadiness", () => {
-  const entries: Collaboration[] = [
-    { id: "c1", name: "A Real Person", era: "1990s", relationship: "Performed with", verification: "unverified" },
-    { id: "c2", name: "Another Person", era: "2000s", relationship: "Recorded with", verification: "verified" },
-  ];
-
-  it("blocks unconfirmed relationships in production", () => {
-    expect(codes(evaluateCollaborationReadiness(entries, "production"), "blocking")).toEqual([
-      "unverifiedCollaborations",
-    ]);
-  });
-
-  it("never names an individual in its message", () => {
-    const message = evaluateCollaborationReadiness(entries, "production")[0].message;
-
-    expect(message).not.toContain("A Real Person");
-    expect(message).not.toContain("Another Person");
-    expect(message).toContain("1 of 2");
-  });
-
-  it("reports nothing once every entry is confirmed", () => {
-    expect(evaluateCollaborationReadiness([entries[1]], "production")).toEqual([]);
   });
 });
 

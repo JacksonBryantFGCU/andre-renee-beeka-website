@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { trackAnalyticsEvent } from "@/analytics/track";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +15,14 @@ type Status = "idle" | "pending" | "error";
  * this component never receives or renders an object key or presigned URL
  * during server rendering, only after a successful fetch response.
  */
-export function DownloadAction({ sessionId }: { sessionId: string }) {
+export function DownloadAction({
+  sessionId,
+  supportEmail = null,
+}: {
+  sessionId: string;
+  /** From Studio → Site Settings, for a customer whose download keeps failing. */
+  supportEmail?: string | null;
+}) {
   const [status, setStatus] = useState<Status>("idle");
   const [lastFilename, setLastFilename] = useState<string | null>(null);
   const [failureCount, setFailureCount] = useState(0);
@@ -100,13 +106,13 @@ export function DownloadAction({ sessionId }: { sessionId: string }) {
       {status === "error" ? (
         <p aria-live="polite" className="mt-[10px] text-[16px] text-graphite" role="alert">
           We couldn&apos;t prepare your download. Please try again
-          {failureCount >= 2 ? (
+          {failureCount >= 2 && supportEmail ? (
             <>
               {" "}
               — if this keeps happening,{" "}
-              <Link className="underline underline-offset-2" href="/contact">
+              <a className="underline underline-offset-2" href={`mailto:${supportEmail}`}>
                 contact us
-              </Link>
+              </a>
               .
             </>
           ) : (

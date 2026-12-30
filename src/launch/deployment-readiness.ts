@@ -6,7 +6,7 @@
  * modes cannot drift apart.
  *
  * This checks *configuration and infrastructure* readiness — site URL, CMS,
- * commerce mode, contact delivery, indexing behaviour. Content readiness is a
+ * commerce mode, indexing behaviour. Content readiness is a
  * separate concern with its own command, and the launch script aggregates
  * both rather than duplicating either.
  */
@@ -33,8 +33,6 @@ export interface DeploymentEnvironment {
   stripeKeyMode: "test" | "live" | null;
   stripeWebhookSecretValid: boolean;
   r2Configured: boolean;
-  /** From `src/contact/env.ts` — whether `POST /api/contact` can actually deliver. */
-  contactDeliveryConfigured: boolean;
   /** Whether at least one album has a track with a playable preview. */
   hasPlayablePreview: boolean;
   /** Whether the content preflight for the same mode found anything blocking. */
@@ -180,21 +178,6 @@ export function evaluateDeploymentReadiness(env: DeploymentEnvironment): Finding
         code: "r2BucketProvenanceUnknown",
         message: "R2 is configured, but nothing here can prove it is the permanent production bucket. Confirm manually.",
       }),
-    );
-  }
-
-  // --- Contact ------------------------------------------------------------
-  if (!env.contactDeliveryConfigured) {
-    findings.push(
-      productionBlocking(mode, {
-        scope: "contact",
-        code: "contactDeliveryUnconfigured",
-        message: "Contact delivery is not configured — POST /api/contact answers 503 and says nothing was sent.",
-      }),
-    );
-  } else {
-    findings.push(
-      info({ scope: "contact", code: "contactDeliveryConfigured", message: "Contact delivery is configured." }),
     );
   }
 

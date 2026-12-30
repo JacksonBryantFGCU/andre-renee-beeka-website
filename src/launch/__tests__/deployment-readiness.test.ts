@@ -12,7 +12,6 @@ const testEnvironment: DeploymentEnvironment = {
   stripeKeyMode: "test",
   stripeWebhookSecretValid: true,
   r2Configured: true,
-  contactDeliveryConfigured: true,
   hasPlayablePreview: true,
   contentBlockingCount: 0,
   contentWarningCount: 0,
@@ -93,18 +92,16 @@ describe("production mode", () => {
     ).toContain("indexingDiscouragedInProduction");
   });
 
-  it("blocks a missing R2 configuration and unconfigured contact delivery", () => {
+  it("blocks a missing R2 configuration", () => {
     const blocked = codes(
       evaluateDeploymentReadiness({
         ...launchedEnvironment,
         r2Configured: false,
-        contactDeliveryConfigured: false,
       }),
       "blocking",
     );
 
     expect(blocked).toContain("r2Unconfigured");
-    expect(blocked).toContain("contactDeliveryUnconfigured");
   });
 
   it("blocks when no public audio preview is playable", () => {

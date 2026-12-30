@@ -37,14 +37,12 @@
  *   because the brief approved it; the title would add nothing and is higher
  *   cardinality.
  */
-import { CONTACT_INQUIRY_TYPE_IDS } from "@/contact/inquiry-types";
 import { STREAMING_SERVICES, type StreamingService } from "./streaming-service";
 
 export const ANALYTICS_EVENT_NAMES = [
   "audio_preview_started",
   "album_checkout_started",
   "track_checkout_started",
-  "contact_form_sent",
   "paid_download_requested",
   "outbound_streaming_clicked",
 ] as const;
@@ -61,8 +59,6 @@ export interface AnalyticsEventMap {
   album_checkout_started: { albumSlug: string };
   /** The visitor pressed the buy action for a track selection. */
   track_checkout_started: { albumSlug: string; selectedTrackCount: number };
-  /** The server confirmed a contact message was delivered. */
-  contact_form_sent: { inquiryType: string };
   /** A verified purchaser asked for a paid download link. */
   paid_download_requested: { purchaseType: PurchaseType };
   /** A published streaming link was clicked. */
@@ -146,9 +142,6 @@ export const ANALYTICS_EVENT_SCHEMA: Record<AnalyticsEventName, EventSchema> = {
       albumSlug: isSlug,
       selectedTrackCount: ((value: unknown) => isBoundedCount(value)) as PropertyValidator,
     },
-  },
-  contact_form_sent: {
-    properties: { inquiryType: isOneOf(CONTACT_INQUIRY_TYPE_IDS) as PropertyValidator },
   },
   paid_download_requested: {
     properties: { purchaseType: isOneOf(["album", "track"]) as PropertyValidator },

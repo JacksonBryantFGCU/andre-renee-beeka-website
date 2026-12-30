@@ -7,7 +7,7 @@ import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import { DownloadAction } from "@/components/purchase/DownloadAction";
 import { PurchasedTrackDownloads } from "@/components/purchase/PurchasedTrackDownloads";
-import { getAlbumBySlug } from "@/content";
+import { getAlbumBySlug, getSiteSettings } from "@/content";
 import { verifyCheckoutSession, type SessionVerificationOutcome } from "@/commerce/session-verifier";
 import {
   verifyTrackCheckoutSession,
@@ -151,7 +151,10 @@ async function TrackPurchaseResult({
   sessionId: string;
 }) {
   if (result.outcome === "validPaidTracks") {
-    const album = await getAlbumBySlug(result.albumSlug);
+    const [album, { contactEmail }] = await Promise.all([
+      getAlbumBySlug(result.albumSlug),
+      getSiteSettings(),
+    ]);
 
     return (
       <Section spacing="xl" tone="sleeve">
@@ -172,6 +175,7 @@ async function TrackPurchaseResult({
               presigned URL is passed into client props. */}
           <PurchasedTrackDownloads
             sessionId={sessionId}
+            supportEmail={contactEmail}
             tracks={result.tracks.map((track) => ({
               trackId: track.trackId,
               title: track.title,
@@ -248,7 +252,10 @@ export default async function PurchaseSuccessPage({
   }
 
   if (result.outcome === "validPaid") {
-    const album = await getAlbumBySlug(result.albumSlug);
+    const [album, { contactEmail }] = await Promise.all([
+      getAlbumBySlug(result.albumSlug),
+      getSiteSettings(),
+    ]);
     return (
       <Section spacing="xl" tone="sleeve">
         <Container width="narrow">
@@ -269,7 +276,7 @@ export default async function PurchaseSuccessPage({
           {/* `sessionId` is guaranteed defined here: this branch only renders
               when `verifyCheckoutSession` returned `validPaid`, which requires
               a non-empty, shape-valid session id. */}
-          <DownloadAction sessionId={sessionId as string} />
+          <DownloadAction sessionId={sessionId as string} supportEmail={contactEmail} />
 
           {album ? (
             <Button className="mt-[18px]" href={`/albums/${album.slug}`} size="lg" variant="outline">

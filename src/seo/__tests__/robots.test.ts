@@ -63,7 +63,7 @@ describe("buildRobots", () => {
   it("keeps every public route crawlable in production", () => {
     const rules = buildRobots(resolveIndexingPolicy(productionEnv)).rules as { disallow: string[] };
 
-    for (const path of ["/", "/albums", "/about", "/across-the-years", "/gallery", "/press", "/contact"]) {
+    for (const path of ["/", "/albums", "/gallery", "/press"]) {
       expect(rules.disallow.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))).toBe(
         false,
       );

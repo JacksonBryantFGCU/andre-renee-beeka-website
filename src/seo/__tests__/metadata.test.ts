@@ -33,8 +33,8 @@ describe("title behaviour", () => {
   });
 
   it("resolves the title from the route registry, not from the call site", () => {
-    expect(buildRouteMetadata(withOrigin, { path: "/across-the-years" }).title).toBe(
-      "Across the Years",
+    expect(buildRouteMetadata(withOrigin, { path: "/press" }).title).toBe(
+      "Press & Stories",
     );
     expect(buildRouteMetadata(withOrigin, { path: "/press" }).title).toBe("Press & Stories");
   });
@@ -72,7 +72,7 @@ describe("description fallback", () => {
   });
 
   it("is never undefined", () => {
-    for (const path of ["/", "/albums", "/about", "/gallery", "/contact"]) {
+    for (const path of ["/", "/albums", "/gallery", "/press"]) {
       expect(buildRouteMetadata(withOrigin, { path }).description).toBeTruthy();
     }
   });
@@ -80,13 +80,13 @@ describe("description fallback", () => {
 
 describe("canonical URLs", () => {
   it("publishes an absolute canonical when the origin is valid", () => {
-    expect(buildRouteMetadata(withOrigin, { path: "/about" }).alternates).toEqual({
-      canonical: "https://example.com/about",
+    expect(buildRouteMetadata(withOrigin, { path: "/gallery" }).alternates).toEqual({
+      canonical: "https://example.com/gallery",
     });
   });
 
   it("omits alternates entirely when there is no publishable origin", () => {
-    const metadata = buildRouteMetadata(withoutOrigin, { path: "/about" });
+    const metadata = buildRouteMetadata(withoutOrigin, { path: "/gallery" });
 
     expect(metadata.alternates).toBeUndefined();
     expect(metadata.openGraph).not.toHaveProperty("url");
@@ -147,11 +147,11 @@ describe("social metadata", () => {
 
 describe("robots directives", () => {
   it("emits no robots key for ordinary public routes", () => {
-    expect(buildRouteMetadata(withOrigin, { path: "/about" }).robots).toBeUndefined();
+    expect(buildRouteMetadata(withOrigin, { path: "/gallery" }).robots).toBeUndefined();
   });
 
   it("emits noindex/nofollow when asked", () => {
-    expect(buildRouteMetadata(withOrigin, { path: "/about", noIndex: true }).robots).toEqual({
+    expect(buildRouteMetadata(withOrigin, { path: "/gallery", noIndex: true }).robots).toEqual({
       index: false,
       follow: false,
     });
@@ -160,7 +160,7 @@ describe("robots directives", () => {
 
 describe("no undefined or empty values reach the output", () => {
   it("produces no undefined leaf anywhere in the metadata object", () => {
-    const metadata = buildRouteMetadata(withOrigin, { path: "/contact" });
+    const metadata = buildRouteMetadata(withOrigin, { path: "/press" });
 
     const walk = (value: unknown, path: string) => {
       expect(value, `undefined at ${path}`).not.toBeUndefined();

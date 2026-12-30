@@ -22,8 +22,7 @@ import { Text } from "@/components/ui/Text";
  * where they happen and are *not* routed here: Sanity unavailable falls back
  * to placeholder content (`fetchFromSanity`), an unknown album slug calls
  * `notFound()`, a failed Checkout or download reports its own sanitized
- * message, an audio preview that will not load disables its control, and a
- * contact form that cannot be delivered says so. This boundary exists for the
+ * message, and an audio preview that will not load disables its control. This boundary exists for the
  * genuinely unexpected case only.
  *
  * The root layout supplies the <main> landmark, header, and footer, so this
@@ -49,8 +48,7 @@ export default function RouteError({
         This page didn&rsquo;t load.
       </Heading>
       <Text className="mt-[18px] max-w-[46ch] text-smoke" size="lg">
-        Something went wrong on our end. Trying again often works. If it keeps
-        happening, get in touch and we&rsquo;ll look into it.
+        Something went wrong on our end. Trying again often works.
       </Text>
       <div className="mt-[30px] flex flex-wrap gap-[12px]">
         <Button onClick={reset} size="lg" variant="primaryOnDark">
@@ -58,9 +56,6 @@ export default function RouteError({
         </Button>
         <Button href="/" size="lg" variant="outlineOnDark">
           Back to home
-        </Button>
-        <Button href="/contact" size="lg" variant="outlineOnDark">
-          Contact us
         </Button>
       </div>
     </Section>

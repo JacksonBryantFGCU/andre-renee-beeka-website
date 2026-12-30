@@ -1,5 +1,4 @@
 import { Section } from "@/components/layout/Section";
-import { AlbumArt } from "@/components/media/AlbumArt";
 import { Button } from "@/components/ui/Button";
 import { DonationDisclosure } from "@/components/ui/DonationDisclosure";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -10,13 +9,12 @@ import type { PageContent } from "@/content/pages";
 import { homePageDefaults } from "@/content/pages/defaults";
 import type { Album } from "@/data/types";
 import { Reveal } from "@/motion/Reveal";
+import { FlipCover } from "./FlipCover";
 
 /**
- * Metadata line and description default to the placeholder editorial copy
- * (`eyebrow`, `meta`, `description`) since neither is modeled as a distinct
- * CMS field beyond the album's own `description`/`formatSummary`/`year` —
- * this preserves the exact approved wording rather than fabricating a
- * generated summary line.
+ * The featured album, with a cover that flips to show its contributors.
+ *
+ * The buy button is disabled, with a note, until the album can be bought.
  */
 export function FeaturedRelease({
   album,
@@ -32,10 +30,17 @@ export function FeaturedRelease({
     <Section spacing="xl" tone="sleeve">
       <div className="grid grid-cols-1 items-start gap-[32px] lg:grid-cols-[430px_1fr] lg:gap-[64px]">
         <Reveal variant="scaleIn">
-          <AlbumArt
-            caption={content.artworkCaption}
+          <FlipCover
+            contributors={album.contributors ?? []}
             cover={album.cover}
+            labels={{
+              flip: content.flipLabel,
+              heading: content.contributorsHeading,
+              pending: content.contributorsPending,
+              back: content.flipBackLabel,
+            }}
             sizes="(max-width: 1000px) 100vw, 430px"
+            title={album.title}
           />
         </Reveal>
 

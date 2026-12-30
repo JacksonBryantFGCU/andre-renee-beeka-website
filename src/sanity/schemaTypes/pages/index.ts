@@ -1,14 +1,12 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
 import {
-  aboutPageDefaults,
-  contactPageDefaults,
+  artistsPageDefaults,
   galleryPageDefaults,
   HOME_SECTIONS,
   homePageDefaults,
   musicPageDefaults,
   pressPageDefaults,
   siteNavigationDefaults,
-  yearsPageDefaults,
 } from "../../../content/pages/defaults";
 import { definePage } from "./build";
 
@@ -43,18 +41,14 @@ export const pageMedia = defineType({
 const HOME_SECTION_TITLES: Record<(typeof HOME_SECTIONS)[number], string> = {
   hero: "Top of page (hero)",
   featuredRelease: "Featured release",
-  listen: "Listen (audio previews)",
-  partnership: "The partnership",
-  acrossTheYears: "Across the Years preview",
   contactSheet: "Photo strip",
   press: "Press & stories",
-  stayConnected: "Stay connected",
 };
 
 export const homePage = definePage({
   name: "homePage",
   title: "Home page",
-  description: "Everything on the home page except albums, artists, photos and press entries, which have their own folders.",
+  description: "Everything on the home page except albums, photos and press entries, which have their own folders.",
   defaults: homePageDefaults,
   skipKeys: ["sections"],
   sectionTitles: HOME_SECTION_TITLES,
@@ -103,14 +97,6 @@ export const homePage = definePage({
   ],
 });
 
-export const aboutPage = definePage({
-  name: "aboutPage",
-  title: "Our Story page",
-  description: "Text and photos on the Our Story page. The artist biographies themselves are in the Artists folder.",
-  defaults: aboutPageDefaults,
-  sectionTitles: { hero: "Top of page", biography: "Biography section", press: "Press section", seo: "Search engines (Google)" },
-});
-
 export const musicPage = definePage({
   name: "musicPage",
   title: "Music pages",
@@ -119,12 +105,12 @@ export const musicPage = definePage({
   sectionTitles: { catalog: "Music page (top)", albumPage: "Album page labels" },
 });
 
-export const yearsPage = definePage({
-  name: "yearsPage",
-  title: "Across the Years page",
-  description: "Text and photos on the Across the Years page. The entries themselves are in the Collaborations folder.",
-  defaults: yearsPageDefaults,
-  sectionTitles: { hero: "Top of page", archive: "Archive list", roadCase: "From the road cases", seo: "Search engines (Google)" },
+export const artistsPage = definePage({
+  name: "artistsPage",
+  title: "Artists page",
+  description: "Text on the Artists page. The musicians, photos and articles are in the Artists folder.",
+  defaults: artistsPageDefaults,
+  sectionTitles: { hero: "Top of page", list: "List of artists", seo: "Search engines (Google)" },
 });
 
 export const galleryPage = definePage({
@@ -143,20 +129,6 @@ export const pressPage = definePage({
   sectionTitles: { hero: "Top of page", cards: "Card labels" },
 });
 
-export const contactPage = definePage({
-  name: "contactPage",
-  title: "Contact page",
-  description: "Everything on the Contact page, including the contact form's labels and messages.",
-  defaults: contactPageDefaults,
-  sectionTitles: {
-    hero: "Top of page",
-    support: "Ways to support (three boxes)",
-    musicWithPurpose: "Music with purpose",
-    form: "Contact form",
-    seo: "Search engines (Google)",
-  },
-});
-
 export const siteNavigation = definePage({
   name: "siteNavigation",
   title: "Menus & 404 page",
@@ -165,5 +137,5 @@ export const siteNavigation = definePage({
   sectionTitles: { header: "Top menu", footer: "Footer", notFound: "Page not found (404)" },
 });
 
-export const PAGE_TYPES = [homePage, aboutPage, musicPage, yearsPage, galleryPage, pressPage, contactPage, siteNavigation];
+export const PAGE_TYPES = [homePage, musicPage, artistsPage, galleryPage, pressPage, siteNavigation];
 export const PAGE_TYPE_NAMES = PAGE_TYPES.map((t) => t.name);

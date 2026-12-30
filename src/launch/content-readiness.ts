@@ -19,8 +19,6 @@
  */
 import type {
   Album,
-  Artist,
-  Collaboration,
   GalleryCollection,
   PressItem,
   SiteSettings,
@@ -97,7 +95,7 @@ export interface SiteReadinessInput {
   contactEmail: string | null;
   sanityConfigured: boolean;
   /** How many published documents of each type the query found. */
-  publishedCounts: { albums: number; artists: number; galleryImages: number; pressEntries: number };
+  publishedCounts: { albums: number; galleryImages: number; pressEntries: number };
   siteUrl: string | undefined;
 }
 
@@ -177,7 +175,7 @@ export function evaluateSiteReadiness(input: SiteReadinessInput, mode: Preflight
       productionBlocking(mode, {
         scope,
         code: "noPublishedContactEmail",
-        message: "No valid contact email is published in site settings — the contact page shows the form only, with no direct address to fall back on.",
+        message: "No valid contact email is published in site settings — the footer shows no way to get in touch, and buyers have no address for help.",
       }),
     );
   } else {
@@ -451,43 +449,8 @@ export function evaluateAlbumReadiness(album: Album, mode: PreflightMode): Findi
 }
 
 /* -------------------------------------------------------------------------- */
-/* Artists, gallery, press, collaborations                                     */
+/* Gallery, press                                                              */
 /* -------------------------------------------------------------------------- */
-
-export function evaluateArtistReadiness(artist: Artist, mode: PreflightMode): Finding[] {
-  const findings: Finding[] = [];
-  const scope = `artist:${artist.id}`;
-
-  if (artist.verification !== "verified") {
-    findings.push(
-      productionBlocking(mode, {
-        scope,
-        code: "artistUnverified",
-        message: `Biography and credit for "${artist.name}" are not confirmed.`,
-      }),
-    );
-  }
-  if (artist.portrait.kind !== "image") {
-    findings.push(
-      productionBlocking(mode, {
-        scope,
-        code: "placeholderPortrait",
-        message: `No real portrait for "${artist.name}" — a placeholder frame is shown.`,
-      }),
-    );
-  }
-  if (artist.biography.length === 0 || artist.biography.every((paragraph) => !paragraph.trim())) {
-    findings.push(
-      productionBlocking(mode, {
-        scope,
-        code: "missingBiography",
-        message: `No biography text for "${artist.name}".`,
-      }),
-    );
-  }
-
-  return findings;
-}
 
 export function evaluateGalleryReadiness(
   collections: readonly GalleryCollection[],
@@ -585,23 +548,4 @@ export function evaluatePressReadiness(entries: readonly PressItem[], mode: Pref
   }
 
   return findings;
-}
-
-export function evaluateCollaborationReadiness(
-  entries: readonly Collaboration[],
-  mode: PreflightMode,
-): Finding[] {
-  const unverified = entries.filter((entry) => entry.verification !== "verified");
-  if (unverified.length === 0) return [];
-
-  // Deliberately does not name any individual: these entries name real public
-  // figures and the relationships are unconfirmed. A count is all this
-  // diagnostic needs, and a count is all it will print.
-  return [
-    productionBlocking(mode, {
-      scope: "across-the-years",
-      code: "unverifiedCollaborations",
-      message: `${unverified.length} of ${entries.length} collaboration entries name a real person with an unconfirmed relationship. Each keeps its "to be confirmed" treatment until the artists approve it.`,
-    }),
-  ];
 }

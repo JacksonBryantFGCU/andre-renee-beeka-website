@@ -1,3 +1,4 @@
+import { RETIRED_PATHS } from "@/data/site";
 import type { MediaAsset } from "@/data/types";
 import { sanityImageUrl } from "@/sanity/lib/image";
 
@@ -16,6 +17,8 @@ import { sanityImageUrl } from "@/sanity/lib/image";
  * - Lists: a non-empty Sanity list replaces the default list (so editors can
  *   add, remove and reorder items); each item is still filled in from the
  *   matching default item for anything left blank.
+ * - Links to a page the site no longer has fall back to the default link, and
+ *   a list containing one falls back whole: it was saved for the old menu.
  */
 export function mergeContent<T>(defaults: T, sanity: unknown): T {
   return mergeValue(defaults, sanity) as T;
@@ -27,6 +30,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isMediaAsset(value: unknown): value is MediaAsset {
   return isPlainObject(value) && (value.kind === "placeholder" || value.kind === "image") && "ratio" in value;
+}
+
+function isRetiredLink(value: unknown): boolean {
+  if (!isPlainObject(value) || typeof value.href !== "string") return false;
+  const path = value.href.trim().split(/[?#]/, 1)[0].replace(/\/+$/, "");
+  return RETIRED_PATHS.includes(path);
 }
 
 function nonEmptyString(value: unknown): value is string {
@@ -43,7 +52,7 @@ function mergeValue(fallback: unknown, value: unknown): unknown {
   if (typeof fallback === "boolean") return typeof value === "boolean" ? value : fallback;
 
   if (Array.isArray(fallback)) {
-    if (!Array.isArray(value) || value.length === 0) return fallback;
+    if (!Array.isArray(value) || value.length === 0 || value.some(isRetiredLink)) return fallback;
     // Lists of plain strings (e.g. home section order) are taken as-is after filtering.
     if (fallback.every((item) => typeof item === "string")) {
       // Items may be plain strings or one-field objects (Studio stores the home
@@ -64,7 +73,7 @@ function mergeValue(fallback: unknown, value: unknown): unknown {
   if (isMediaAsset(fallback)) return mergeMedia(fallback, value);
 
   if (isPlainObject(fallback)) {
-    if (!isPlainObject(value)) return fallback;
+    if (!isPlainObject(value) || isRetiredLink(value)) return fallback;
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(fallback)) out[key] = mergeValue(fallback[key], value[key]);
     return out;

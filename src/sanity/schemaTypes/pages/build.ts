@@ -32,7 +32,6 @@ const LABELS: Record<string, string> = {
   secondaryCta: "Second button",
   media: "Photo",
   images: "Photos",
-  stats: "Stats row",
   seo: "Search engines (Google)",
   description: "Description",
   label: "Text",
@@ -41,7 +40,6 @@ const LABELS: Record<string, string> = {
   heading: "Heading",
   subtitle: "Subheading",
   text: "Text",
-  paragraphs: "Biography paragraphs",
   unavailableLabel: "Note when a story has no link",
   viewLabel: "\"View\" button text",
   buyLabel: "\"Buy\" button text",
@@ -54,11 +52,10 @@ const HELP: Record<string, string> = {
   eyebrow: "The small capitalised label that sits above the heading.",
   pendingLabel: "Shown next to entries that the artists haven't confirmed yet.",
   "contactSheet.media":
-    "Only used while fewer than 5 gallery photos are marked Featured — otherwise the strip shows those featured gallery photos.",
-  "partnership.media": "The two photos beside the partnership text.",
-  "hero.stats": "The small facts under the buttons. Add, remove or reorder them.",
-  "biography.paragraphs":
-    "The shared story of Andre and Renee, one box per paragraph. Ignored if a \"duo\" profile is filled in under Artists.",
+    "Only used while the gallery has fewer than 4 photos — otherwise the strip shows gallery photos, those marked Featured first.",
+  "hero.media": "Optional. Until a photo is uploaded, the top of the page shows text only.",
+  "featuredRelease.contributorsPending":
+    "Shown on the back of the cover until names are added (Albums → the album → Contributors).",
 };
 
 function humanize(key: string): string {

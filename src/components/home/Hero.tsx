@@ -3,15 +3,16 @@ import { MediaCaption, PlaceholderMedia } from "@/components/media/PlaceholderMe
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Heading } from "@/components/ui/Heading";
-import { Meta } from "@/components/ui/Meta";
 import { Text } from "@/components/ui/Text";
 import type { PageContent } from "@/content/pages";
 import { homePageDefaults } from "@/content/pages/defaults";
+import { cn } from "@/lib/cn";
 import { Parallax } from "@/motion/Parallax";
 import { Reveal } from "@/motion/Reveal";
 
 /**
- * Split hero on Midnight Stage Blue: copy left, full-height media right.
+ * Hero on Midnight Stage Blue: copy left, full-height photo right. Until a
+ * photo is uploaded in Studio the copy stands alone, with no placeholder frame.
  * Below 1000px the two halves stack, copy first.
  *
  * Motion here is deliberately asymmetric, because the two halves have
@@ -31,10 +32,17 @@ import { Reveal } from "@/motion/Reveal";
  * none of it runs — the hero renders exactly as it did before this phase.
  */
 export function Hero({ content = homePageDefaults.hero }: { content?: PageContent<"homePage">["hero"] }) {
+  const hasPhoto = content.media.kind === "image";
+
   return (
     <section className="overflow-hidden bg-stage-blue text-cream">
-      <Container className="grid grid-cols-1 items-stretch gap-0 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="py-[64px] lg:py-0 lg:pt-[92px] lg:pr-[48px] lg:pb-[96px]">
+      <Container
+        className={cn(
+          "grid grid-cols-1 items-stretch gap-0",
+          hasPhoto && "lg:grid-cols-[1.05fr_0.95fr]",
+        )}
+      >
+        <div className="py-[64px] lg:py-[84px] lg:pr-[48px]">
           <Reveal onMount variant="rise">
             <Eyebrow tone="dark" withRule>
               {content.eyebrow}
@@ -42,7 +50,7 @@ export function Hero({ content = homePageDefaults.hero }: { content?: PageConten
           </Reveal>
 
           <Reveal delay={0.06} onMount variant="rise">
-            <Heading as="h1" className="mt-[26px] max-w-[15ch]" size="hero">
+            <Heading as="h1" className={cn("mt-[26px]", hasPhoto ? "max-w-[15ch]" : "max-w-[22ch]")} size="hero">
               {content.headline}
             </Heading>
           </Reveal>
@@ -69,26 +77,10 @@ export function Hero({ content = homePageDefaults.hero }: { content?: PageConten
               {content.secondaryCta.label}
             </Button>
           </Reveal>
-
-          <Reveal delay={0.26} onMount>
-            <dl className="mt-[52px] flex flex-wrap gap-[32px] border-t border-signal-teal/40 pt-[24px]">
-              {content.stats.map((stat) => (
-                <div key={stat.label}>
-                  <dt>
-                    <Meta className="text-smoke" size="xs" tracking="wide">
-                      {stat.label}
-                    </Meta>
-                  </dt>
-                  <dd className="mt-[4px] ml-0 font-display text-[28px]">
-                    {stat.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </Reveal>
         </div>
 
-        <figure className="relative m-0 min-h-[640px] lg:h-full">
+        {hasPhoto ? (
+        <figure className="relative m-0 min-h-[480px] lg:h-full">
           <Parallax className="absolute inset-0">
             <PlaceholderMedia
               className="h-full w-full"
@@ -102,6 +94,7 @@ export function Hero({ content = homePageDefaults.hero }: { content?: PageConten
               the frame, it would drift out of the clip and be cut off. */}
           <MediaCaption media={content.media} placement="scrim" />
         </figure>
+        ) : null}
       </Container>
     </section>
   );

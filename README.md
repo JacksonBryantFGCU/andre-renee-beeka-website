@@ -17,7 +17,6 @@ do not read from Sanity yet** — every page still imports from
   query layer in `src/content`
 - **Stripe** (test mode) — full-album and individual-track Checkout, webhook
   verification, and private **Cloudflare R2** fulfillment
-- **Resend** — contact-form delivery only
 - **Motion for React** — one site-wide animation boundary
 - **Analytics** — a layered, consent-aware integration of Cloudflare Web
   Analytics, Vercel Web Analytics / Speed Insights, and GA4. Off by default
@@ -28,14 +27,12 @@ do not read from Sanity yet** — every page still imports from
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Homepage: hero, featured release, audio previews, across-the-years preview, contact sheet, press preview |
-| `/about` | Artist bio, portraits, pull quote |
+| `/` | Homepage: hero, featured release (its cover flips to list contributors), photo strip, press preview |
 | `/albums` | Album catalog grid |
 | `/albums/[slug]` | Album detail: artwork, format/quantity selection, track list, credits, related albums. Availability states: `available` (with or without a donation cause), `soldOut`, `comingSoon`; unknown slugs render the album `not-found` page |
-| `/across-the-years` | Collaboration history timeline (unverified, clearly marked) |
+| `/artists` | Musicians Andre and Renee have worked with, each with a photo and an article (Studio → Artists) |
 | `/gallery` | Photograph and video collections with sticky category tabs and a keyboard-accessible lightbox |
 | `/press` | Press and story listing |
-| `/contact` | Contact form — delivers by email, see [Contact form architecture](#contact-form-architecture) |
 | `/design-system` | Internal reference for tokens/components. `noindex`, not linked from public nav |
 | `/studio` | Sanity Studio mount point (visually untouched by the UI polish pass) |
 | *(any other path)* | Global 404 |
@@ -123,7 +120,6 @@ Everything lives in `src/motion/`:
 | `Stagger.tsx` | `Stagger` container + `StaggerItem`, for grids and lists. |
 | `FadeIn.tsx` | Entrance for state-driven content (status messages, mode switches). |
 | `Parallax.tsx` | Bounded scroll-linked depth. Home hero only. |
-| `TimelineRail.tsx` | Scroll-linked progress rule. Archive list only. |
 
 `config.ts` and `variants.ts` are pure and unit-tested directly. The rest are
 thin Client Components.
@@ -336,14 +332,11 @@ Stripe/R2 **digital-commerce foundation** exists server-side (see
 [Digital commerce architecture](#digital-commerce-architecture)) but does
 not yet power any customer-facing purchase or download.
 
-**The contact form is no longer a prototype.** It submits to
-`POST /api/contact`, which delivers the message by email to a fixed,
-server-configured recipient — see
-[Contact form architecture](#contact-form-architecture). It still never
-claims a delivery that did not happen: with email unconfigured, or when the
-provider refuses the message, the form says plainly that nothing was sent.
-Nothing is stored: there is no contact-message database, no mailing list,
-and no automated reply.
+**There is no contact form.** The contact and Our Story pages
+were removed when the site was simplified, and Across the Years became
+`/artists`; the old addresses redirect, and saved Studio links to them are ignored (`RETIRED_PATHS` in
+`src/data/site.ts`). The way to get in touch is the contact email in Studio →
+Site Settings, which shows in the footer and beside failed downloads.
 
 ### Gallery / lightbox behavior
 
@@ -378,10 +371,7 @@ the file. Featured videos are not used in the home page photo strip.
   readiness resolver, diagnostics) exists but deliberately stops short of a
   live purchase — see
   [Digital commerce architecture](#digital-commerce-architecture).
-  Contact-form email delivery **is** implemented (see
-  [Contact form architecture](#contact-form-architecture)), but requires a
-  provider account and a verified sending domain before it delivers
-  anything in production.
+
 
 ## Sanity CMS architecture
 
@@ -394,10 +384,9 @@ into the same contracts the UI already uses from `src/data/types.ts`.
 data layer only; a later wiring phase will swap each page's placeholder-data
 import for the matching function in `src/content/`, with no UI changes
 required. Authentication and draft/live preview are deliberately out of
-scope and remain deferred. (Stripe/checkout and contact-form email delivery
-were both out of scope when this section was written; both have since been
-built — see [Digital commerce architecture](#digital-commerce-architecture)
-and [Contact form architecture](#contact-form-architecture).)
+scope and remain deferred. (Stripe/checkout
+was out of scope when this section was written; it has since been
+built — see [Digital commerce architecture](#digital-commerce-architecture).)
 
 ### Environment variables
 
@@ -498,6 +487,8 @@ its `verification` field says.
   `relationshipType` defaults to `unconfirmed` — leave it there until the
   artists confirm the specific relationship, dates, and any restrictions.
   Nothing in this document type should ever imply endorsement on its own.
+- **Add contributors to the home page cover**: Studio → Albums → the featured
+  album → Words & credits → Contributors.
 - **Add gallery photos, videos and credits**: Studio → Gallery → Create, then
   choose Photo or Video. Videos are uploaded MP4 or WebM files; a cover image is
   optional. `altText` is required; `photographer`/`credit` are optional but should be filled in
@@ -2229,237 +2220,6 @@ unavailable" for every track, which is the correct and honest state. Before
 launch the artists must supply approved MP3 excerpts, and each clip's
 **Verification** must be set to *Verified*.
 
-## Contact form architecture
-
-The contact form on `/contact` delivers messages by email to a fixed,
-server-configured recipient. Nothing is stored anywhere: there is **no
-contact-message database, no admin inbox, no Sanity document, no
-`localStorage`, no repository file, no CRM, no newsletter signup, no file
-attachments, and no automated or AI-generated reply.** An email arrives in
-Andre and Renee's inbox, or the visitor is told plainly that it did not.
-
-### Flow
-
-1. The visitor completes the form (`src/components/contact/ContactForm.tsx`,
-   a Client Component).
-2. The browser validates locally as a courtesy — same length bounds and
-   email check the server uses, shared via `src/contact/form-state.ts` — and
-   `POST`s a small JSON body to `/api/contact`.
-3. The Route Handler (`src/app/api/contact/route.ts`, Node runtime) applies,
-   in order: body-size limit → content type → same-origin → rate limit →
-   JSON parse → strict schema → honeypot → timing check.
-4. `src/contact/email-template.ts` composes a plain-text and an
-   HTML-escaped body; the subject is built server-side from the
-   application's own inquiry-type label.
-5. `src/contact/send.ts` (a `server-only` wrapper around
-   `src/contact/resend-client.ts`) sends it through Resend.
-6. The route returns a coarse status code; the form renders the matching
-   honest outcome.
-
-### What the browser controls, and what it does not
-
-The request body is validated by `.strict()` Zod schema
-(`src/contact/contact-request.ts`), so an unknown property is a **rejection**,
-not a silently-ignored field. The visitor may supply only:
-
-| Field | Rules |
-| --- | --- |
-| `name` | 2–100 characters after whitespace normalization |
-| `email` | Valid single address, ≤254 characters, no header-unsafe characters |
-| `inquiryType` | One of the six ids in `src/contact/inquiry-types.ts` |
-| `message` | 10–5000 characters after newline normalization |
-| `consent` | Must be exactly `true` |
-| `companyWebsite` | Honeypot — must be empty |
-| `formStartedAt` | Optional epoch-ms timestamp; advisory only |
-
-The **server** controls the destination address, the sender address, the
-subject, the Reply-To construction, the rate limits, and the credentials.
-There is no request field through which a caller could redirect a message:
-`to`, `from`, `replyTo`, `subject`, `html`, `attachments`, and
-`redirectUrl` all fail validation. This is covered by tests.
-
-### Fixed recipient and Reply-To
-
-`CONTACT_TO_EMAIL` is the only destination, read from server environment on
-every send. `CONTACT_FROM_EMAIL` (optionally displayed as
-`CONTACT_FROM_NAME`) is the sender, and must be an address on a domain
-verified with the provider. The visitor's own address is used **only** as
-`Reply-To`, after validation — so replying in the mail client answers the
-visitor directly, while the message itself is sent from the site's verified
-domain (sending *as* the visitor would fail SPF/DKIM and land in spam).
-
-Every value that reaches an email header is checked for CR/LF and control
-characters (`isHeaderSafe` in `src/contact/validation.ts`) before it gets
-there, so a header-injection attempt — `alice@example.com\nBcc: …` — is
-rejected at the schema, and again at the send boundary.
-
-### Spam protections
-
-Deliberately lightweight for V1. **No CAPTCHA and no Turnstile** — neither is
-justified without a measured abuse problem, and both cost real users
-(especially keyboard and screen-reader users) something.
-
-- **Honeypot** (`companyWebsite`): a real input that is
-  `aria-hidden`, `tabIndex={-1}`, positioned off-screen, and
-  `autoComplete="off"` — so it is absent from the focus order and the
-  accessibility tree, never announced, but still submitted for the server to
-  check.
-- **Minimum completion time**: a submission arriving less than 3 s after the
-  form mounted is discarded. A missing, future, or implausible timestamp is
-  ignored rather than treated as spam.
-- **Rate limiting, strict body limits, strict field validation, and
-  same-origin validation** (below).
-
-A triggered honeypot or timing check answers **`200 {ok: true}` and sends
-nothing** — identical to a real success from the caller's point of view.
-Telling a bot which control caught it is free tuning information. The
-sanitized server log records what actually happened
-(`outcome=spamHoneypot` / `outcome=spamTooFast`).
-
-### Rate limiting
-
-**5 submissions per hour** per privacy-conscious client identifier (a
-truncated SHA-256 of the best-available client IP header — never the raw
-address, never logged). Contact uses its own `contact` scope, so it never
-consumes the Checkout or download budget, and vice versa.
-
-The limiter runs **before** validation, so malformed and junk requests
-consume budget too. It is the same shared in-process limiter used by
-commerce (`src/server/rate-limit.ts`), and carries the same limitation:
-**it is not globally consistent across serverless instances.** Each instance
-keeps its own counters, so a client whose requests are load-balanced across
-instances can exceed 5/hour by roughly the instance count, and counters
-reset when an instance restarts. That is an accepted V1 tradeoff for a small
-artist site — it stops a single-instance submission loop and costs nothing
-to run, but it is not a substitute for a shared store (Redis/Upstash).
-
-### Response codes
-
-| Status | Body | Meaning |
-| --- | --- | --- |
-| 200 | `{ok: true}` | Accepted and sent (or silently discarded as spam) |
-| 400 | `{error: "invalidJson"}` | Body was not JSON |
-| 400 | `{error: "invalidContentType"}` | Not `application/json` |
-| 400 | `{error: "invalidRequest", fields}` | Failed validation — field **names** only |
-| 403 | `{error: "invalidOrigin"}` | Missing or foreign `Origin` |
-| 413 | `{error: "bodyTooLarge"}` | Over 16 KB |
-| 429 | `{error: "rateLimited"}` | Rate limited; `Retry-After` set |
-| 502 | `{error: "deliveryFailed"}` | Provider reached but the message was not delivered |
-| 503 | `{error: "deliveryUnavailable"}` | Email is not configured; nothing was attempted |
-
-Every response carries `Cache-Control: no-store`. No response ever contains
-a provider name, a provider error, a configured address, or any part of a
-key — asserted by tests.
-
-### Email delivery is optional at build time
-
-Every reader in `src/contact/env.ts` is non-throwing and does no I/O, and
-the provider client is lazy — importing it makes no network call and
-requires no configuration. **Public pages build and render normally with
-contact email entirely unconfigured**; a submission then honestly returns
-503. This is verified by building both with and without the variables set.
-
-`src/contact/send.ts` carries the `server-only` guard, so a Client Component
-importing it fails the build — that is what keeps `RESEND_API_KEY`,
-`CONTACT_TO_EMAIL`, and `CONTACT_FROM_EMAIL` out of the browser bundle. The
-Client Component receives only public copy, the public inquiry-type list,
-the form values, and the submission state.
-
-### Logging and privacy
-
-`src/contact/log.ts` emits one sanitized line per request. It has **no
-field** for the visitor's name, the message, the request body, the API key,
-the configured recipient, or a provider response — they cannot be logged
-because there is nowhere to put them. The one identifying field, the
-visitor's email, is masked to `a…e@example.com` before printing. Example:
-
-```
-[contact] op=contact.submit outcome=sent reqId=… status=200 inquiry=press email=a…e@example.com durationMs=412
-```
-
-The email itself contains the visitor's name, address, inquiry type,
-message, submission time, and the request's correlation id — and
-deliberately **not** their IP address, user agent, cookies, or any Stripe/R2
-detail.
-
-The on-page privacy note states only what is true: the details are sent to
-Andre and Renee so they can reply, and are not added to a mailing list. It
-makes **no retention-period claim** (none has been defined) and **no
-response-time promise** (none has been agreed) — a test asserts the copy
-contains neither.
-
-### Environment variables
-
-All server-only; none carries a `NEXT_PUBLIC_` prefix. See `.env.example`.
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `RESEND_API_KEY` | Yes | Provider credential (`re_…`) |
-| `CONTACT_TO_EMAIL` | Yes | Fixed destination — Andre and Renee's inbox |
-| `CONTACT_FROM_EMAIL` | Yes | Verified sending address |
-| `CONTACT_FROM_NAME` | No | Display name on the From header |
-| `NEXT_PUBLIC_SITE_URL` | Production | Canonical origin for same-origin validation |
-
-A restart (`pnpm dev`, or a redeploy) is required for any change to take
-effect.
-
-### `pnpm contact:diagnose`
-
-A read-only report of whether delivery could work right now. It makes **no
-network call and sends no email** by default, and prints booleans only —
-never a key, never a fragment of one, and addresses only masked.
-
-```bash
-pnpm contact:diagnose                  # configuration only, no network
-pnpm contact:diagnose -- --send-test   # sends ONE real test email
-```
-
-`--send-test` sends a single, clearly-labelled test message to the
-**already-configured** recipient. There is no destination argument — it
-cannot be aimed anywhere else — it refuses to run while any blocking reason
-remains, and it never runs as part of `pnpm test` or `pnpm build`.
-
-### Local testing
-
-The fastest path needs no domain verification: create a Resend account, use
-the shared sandbox sender `onboarding@resend.dev` as `CONTACT_FROM_EMAIL`,
-and set `CONTACT_TO_EMAIL` to the address that owns the Resend account —
-the sandbox sender can only deliver there.
-
-```bash
-# .env.local
-RESEND_API_KEY=re_…
-CONTACT_TO_EMAIL=your-own@example.com
-CONTACT_FROM_EMAIL=onboarding@resend.dev
-CONTACT_FROM_NAME=Beeka website
-```
-
-Then `pnpm contact:diagnose` to confirm, restart `pnpm dev`, and use the
-[manual contact test procedure](#manual-contact-test-procedure).
-
-### Production domain verification
-
-The sandbox sender is not usable in production. Before launch, a domain must
-be added in Resend and its DNS records (SPF/DKIM, and DMARC if the domain
-has a policy) published — see the
-[Phase 9 contact launch checklist](#phase-9-contact-launch-checklist).
-Until the domain is verified, the provider **rejects** sends from that
-address and the form correctly reports a delivery failure rather than a
-success.
-
-### Testing
-
-`src/contact/__tests__/` and `src/app/api/contact/__tests__/` cover the
-schema, normalization, header-injection attempts, honeypot and timing
-checks, origin and size rejection, rate limiting and reset, the unconfigured
-/rejected/unreachable/timed-out provider paths, fixed recipient and
-Reply-To, HTML escaping and plain-text preservation, log and response
-hygiene, `Cache-Control`, and the client-side state mapping.
-
-The provider is mocked **only at its network boundary** (the `resend`
-package). Everything else runs as the real implementation, and **no
-automated test sends a real email.**
-
 ## Search, sharing, and indexing (Phase 10)
 
 Everything in this section lives under `src/seo/`. The guiding rule is that
@@ -2536,11 +2296,8 @@ production` is where that gets reported as blocking.
 | `/` | site default | yes | none | default |
 | `/albums` | Music | yes | none | default |
 | `/albums/[slug]` | album title | yes | cover, when real | default |
-| `/about` | Our Story | yes | none | default |
-| `/across-the-years` | Across the Years | yes | none | default |
 | `/gallery` | Gallery | yes | none | default |
 | `/press` | Press & Stories | yes | none | default |
-| `/contact` | Contact | yes | none | default |
 | `/purchase/success` | Checkout | **no** | **no** | `noindex, nofollow, nocache` |
 | `/design-system` | Design system | no | no | `noindex, nofollow` |
 | `/studio` | from `next-sanity` | no | no | disallowed in robots.txt |
@@ -3469,8 +3226,6 @@ pnpm commerce:preflight -- test  # production-readiness diagnostic — see "pnpm
 pnpm audio:diagnose           # public preview-audio report — see Public audio previews
 pnpm audio:diagnose -- check  # adds bounded read-only HEAD probes of each preview URL
 pnpm audio:test-clip          # generate a harmless local test clip (git-ignored)
-pnpm contact:diagnose         # contact-delivery configuration report — read-only, no network
-pnpm contact:diagnose -- --send-test  # sends ONE real test email to the configured recipient
 pnpm analytics:diagnose       # analytics provider/consent/privacy report — read-only, no network
 pnpm content:preflight -- development # content-readiness audit, development expectations
 pnpm content:preflight -- production  # content-readiness audit, launch expectations (BLOCKED today)
@@ -3635,61 +3390,6 @@ Then:
   broken download or an exposed error — do not do this against a real
   music file, only the Phase 7A dummy test object.
 
-### Manual contact test procedure
-
-Exercises the contact form end to end, first unconfigured (proving it fails
-honestly) and then configured (proving it actually delivers).
-
-```bash
-pnpm dev
-```
-
-**Part 1 — with contact email unconfigured** (leave `RESEND_API_KEY`,
-`CONTACT_TO_EMAIL`, and `CONTACT_FROM_EMAIL` empty in `.env.local`):
-
-1. Open `http://localhost:3000/contact` and scroll to the form.
-2. Submit it empty. Expect four field errors, focus on the error summary,
-   and **no** network request in the Network panel.
-3. Enter an invalid email (`alice@example`) and a 3-character message.
-   Expect field-specific errors, still no request.
-4. Fill the form validly and submit. Expect a `POST /api/contact` returning
-   **503**, the "Your message was not sent" panel with the
-   delivery-unavailable copy, and every value still in place.
-
-**Part 2 — with contact email configured** (see
-[Local testing](#local-testing) for the sandbox-sender setup, then restart
-`pnpm dev`):
-
-5. Run `pnpm contact:diagnose` and confirm `contactRouteReady=true` with no
-   blocking reasons.
-6. Submit a valid message containing `5 < 6 & <script>alert(1)</script>` and
-   two paragraphs. Expect **200**, the "Message sent" panel, and the fields
-   cleared.
-7. Check the `CONTACT_TO_EMAIL` inbox: the message should have arrived with
-   subject `Beeka website inquiry — <type>`, the visitor's details, and the
-   `<script>` rendered as **literal text**, not executed or stripped.
-8. Hit Reply in the mail client and confirm the To address is the visitor's,
-   not `CONTACT_FROM_EMAIL`.
-9. Check the terminal log line: `outcome=sent`, a masked
-   `email=a…e@example.com`, and **no** name, message, key, or recipient.
-10. **Honeypot**: in DevTools, set the hidden `companyWebsite` input's value
-    to anything, then submit. Expect a success panel, **no** email, and
-    `outcome=spamHoneypot` in the terminal.
-11. **Rate limit**: submit six times in quick succession. Expect the sixth
-    to return 429 with the rate-limited copy and a `Retry-After` header.
-12. **Duplicate click**: submit and click the button again immediately.
-    The button should be disabled while pending and only one email arrives.
-13. **Foreign origin**: `curl -X POST localhost:3000/api/contact -H
-    "Content-Type: application/json" -H "Origin: https://evil.example" -d
-    '{}'` — expect `403`.
-14. **Mobile**: at a 360 px viewport, confirm no horizontal scroll and
-    comfortable tap targets.
-15. **Keyboard only**: complete and submit the entire form with Tab/Enter
-    only, confirming the hidden honeypot is never focused and the result is
-    announced.
-16. Confirm commerce (`/albums/the-long-room` → Checkout) and audio previews
-    still behave as before.
-
 ## Manual test matrix
 
 A concise final matrix for exercising the whole system by hand. None of
@@ -3741,61 +3441,6 @@ checklist item, not a claim that it has already passed.
 | Production webhook | A Stripe Dashboard webhook endpoint pointed at the production URL delivers successfully with the production secret |
 | Test-mode environment | `pnpm commerce:preflight -- test` reports `READY` (or only expected warnings) |
 | Live-mode environment | `pnpm commerce:preflight -- live` reports every blocking gap truthfully before any live key is added |
-
-### Contact form
-
-| Case | Expected result |
-| --- | --- |
-| Missing/invalid fields | Field errors appear, focus moves to the error summary, no request is sent |
-| Valid submit, email unconfigured | "Your message was not sent" with the delivery-unavailable copy; values retained |
-| Valid submit, email configured | "Your message was sent successfully"; the message arrives in `CONTACT_TO_EMAIL` |
-| Reply-To | Replying in the mail client addresses the visitor, not the site sender |
-| HTML characters | A message containing `<script>` and `&` renders as literal text in the email, not markup |
-| Honeypot | Filling the hidden `companyWebsite` field returns a success state but delivers nothing (check the log for `outcome=spamHoneypot`) |
-| Rate limit | The 6th submission within an hour from the same client shows the rate-limited copy |
-| Duplicate click | The submit button is disabled while pending; only one email arrives |
-| Success clears the form | Fields empty only after a confirmed send; retained after any failure |
-| Mobile width | 360 px viewport: no horizontal scroll, inputs are comfortably tappable |
-| Keyboard only | The whole form is completable and submittable by keyboard; the honeypot is never focused |
-
-## Phase 9 contact launch checklist
-
-The concrete, ordered steps for making contact delivery live. Each step is a
-real-world action outside this codebase except where noted.
-
-1. **Create the permanent email-provider account.** Sign up at
-   [resend.com](https://resend.com) under an account the band (or its
-   technical administrator) permanently owns — not a personal account
-   belonging to a contributor.
-2. **Verify the sending domain.** Add the site's domain under Resend →
-   Domains. Do not skip this: the sandbox sender only delivers to the
-   account owner's own address.
-3. **Add the DNS records.** Publish the SPF/DKIM records Resend generates at
-   the domain's DNS host, plus DMARC if the domain has a policy. Wait for
-   Resend to report the domain **Verified**.
-4. **Choose the final sender address**, e.g. `website@<domain>` — an address
-   on the verified domain. This is what `CONTACT_FROM_EMAIL` becomes.
-5. **Confirm Andre and Renee's destination address** with them directly, and
-   confirm they can and will access that inbox. This becomes
-   `CONTACT_TO_EMAIL`.
-6. **Add the production environment variables** on the host:
-   `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`, optional
-   `CONTACT_FROM_NAME`, and a correct `NEXT_PUBLIC_SITE_URL` (required —
-   without it the route rejects every submission in production).
-7. **Deploy.**
-8. **Send a controlled test message** through the live form (or
-   `pnpm contact:diagnose -- --send-test` against the production
-   environment).
-9. **Confirm inbox delivery** — that the message actually arrived, not just
-   that the form reported success.
-10. **Confirm Reply-To** by hitting Reply and checking the address is the
-    test visitor's, not the site sender's.
-11. **Check spam placement.** If it landed in spam, revisit step 3 (DMARC
-    alignment is the usual cause) before launch.
-12. **Test mobile and keyboard behavior** on a real device — see the contact
-    rows in the manual test matrix above.
-13. **Document who monitors inquiries**, how often, and who covers absences.
-    A working form nobody reads is worse than no form.
 
 ## Phase 7F launch checklist
 
@@ -3905,13 +3550,10 @@ previews) remain valid and are not repeated here.
 | Page | Check |
 | --- | --- |
 | `/` | Hero, featured release, previews, press, and footer all render; one H1 |
-| `/about` | Both portraits, biography, quote, press cards |
 | `/albums` | Every published album card links to a resolving detail page |
 | `/albums/[slug]` | Artwork, tracks, liner notes, credits, purchase panel, related |
-| `/across-the-years` | Editorial note visible; every unconfirmed entry keeps its caveat |
 | `/gallery` | Category tabs, grid, lightbox open/close/next/previous |
 | `/press` | Cards with links are live; cards without render inert |
-| `/contact` | Form, support tiles, donation disclosures, streaming chips |
 | 404 | An unknown URL and an unknown album slug both render their 404 |
 
 ### Responsive widths
@@ -4044,13 +3686,6 @@ Sign in to the **Stripe Dashboard**. The test/live toggle at the top decides
 which world you are looking at — a test payment never appears in live mode and
 vice versa. Payments → All payments shows every transaction. Refunds are
 issued from the payment's own page.
-
-### Monitoring contact email
-
-Messages from the website form arrive in the inbox configured as the contact
-recipient. Hitting **Reply** replies to the visitor, not to the website.
-Nothing is stored anywhere else: **if the email is lost, the message is
-gone.** There is no admin inbox, database, or CRM.
 
 ### Who owns what
 

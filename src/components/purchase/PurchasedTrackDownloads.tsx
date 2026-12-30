@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { trackAnalyticsEvent } from "@/analytics/track";
 import { Button } from "@/components/ui/Button";
@@ -33,8 +32,11 @@ type RowStatus = "idle" | "pending" | "error" | "unavailable";
 export function PurchasedTrackDownloads({
   sessionId,
   tracks,
+  supportEmail = null,
 }: {
   sessionId: string;
+  /** From Studio → Site Settings, for a customer whose download keeps failing. */
+  supportEmail?: string | null;
   tracks: PurchasedTrackView[];
 }) {
   // Keyed by track ID rather than index, so status can never follow the wrong
@@ -143,13 +145,13 @@ export function PurchasedTrackDownloads({
                   role="alert"
                 >
                   We couldn&apos;t prepare this download. Please try again
-                  {failureCount >= 2 ? (
+                  {failureCount >= 2 && supportEmail ? (
                     <>
                       {" "}
                       — if this keeps happening,{" "}
-                      <Link className="underline underline-offset-2" href="/contact">
-                        contact us
-                      </Link>
+                      <a className="underline underline-offset-2" href={`mailto:${supportEmail}`}>
+                contact us
+              </a>
                       .
                     </>
                   ) : (
@@ -162,10 +164,16 @@ export function PurchasedTrackDownloads({
                 <p aria-live="polite" className="mt-[8px] text-[16px] text-graphite" role="status">
                   Your payment for this track went through, but the file isn&apos;t available to
                   download at the moment.{" "}
-                  <Link className="underline underline-offset-2" href="/contact">
-                    Contact us
-                  </Link>{" "}
-                  and we&apos;ll get it to you.
+                  {supportEmail ? (
+                    <>
+                      <a className="underline underline-offset-2" href={`mailto:${supportEmail}`}>
+                        Contact us
+                      </a>{" "}
+                      and we&apos;ll get it to you.
+                    </>
+                  ) : (
+                    "Keep this page's address and try again later."
+                  )}
                 </p>
               ) : null}
             </li>

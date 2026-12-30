@@ -29,7 +29,6 @@ describe("sensitive routes are excluded", () => {
     ["an album", "/albums/the-long-room"],
     ["a cancelled album checkout", "/albums/the-long-room?checkout=cancelled"],
     ["a cancelled track checkout", "/albums/the-long-room?checkout=tracks-cancelled"],
-    ["the contact page", "/contact"],
     ["the gallery", "/gallery"],
   ])("does not exclude %s", (_label, path) => {
     expect(isAnalyticsExcludedPath(path)).toBe(false);
@@ -58,7 +57,7 @@ describe("a session ID can never survive URL sanitization", () => {
     "/purchase/success?session_id=cs_test_a1b2c3d4",
     "https://beeka.example.com/purchase/success?session_id=cs_test_a1b2c3d4",
     "/albums/the-long-room?session_id=cs_test_a1b2c3d4",
-    "/contact?session_id=cs_test_a1b2c3d4#form",
+    "/press?session_id=cs_test_a1b2c3d4#form",
   ];
 
   it.each(SESSION_URLS)("strips or refuses %s", (url) => {

@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { TextLink } from "@/components/ui/TextLink";
 import { featuredAlbum } from "@/data/albums";
 import { quotes } from "@/data/artists";
-import { collaborationEditorialNote } from "@/data/collaborations";
+import { artistsContent } from "@/data/collaborations";
 import { donationCommitments } from "@/data/donations";
 import type { MediaRatio, MediaTreatment } from "@/data/types";
 
@@ -479,7 +479,7 @@ export default function DesignSystemPage() {
             />
           </Row>
           <Row label="Editorial note — collaboration history">
-            <EditorialNote>{collaborationEditorialNote}</EditorialNote>
+            <EditorialNote>{artistsContent.note}</EditorialNote>
           </Row>
         </div>
       </Section>
