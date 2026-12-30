@@ -47,6 +47,14 @@ describe("normalizeCollaboration", () => {
     });
   });
 
+  it("hides the removed photos but shows a newly uploaded one", () => {
+    const photo = (ref: string) =>
+      entry({ image: { asset: { _ref: ref, _type: "reference" } } as Entry["image"] }).image;
+
+    expect(photo("image-28ab285d681a826e3c4b52d0f8393e9cc2cf9454-1125x1390-jpg")).toBeUndefined();
+    expect(photo("image-0123456789abcdef0123456789abcdef01234567-800x1000-jpg")).toBeDefined();
+  });
+
   it("never presents an unconfirmed relationship as verified", () => {
     expect(
       entry({ relationshipType: "unconfirmed", verification: { status: "verified" } as Entry["verification"] }).verification,
